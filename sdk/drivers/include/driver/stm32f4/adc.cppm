@@ -16,14 +16,13 @@ class Adc {
   AdcConfig _cfg;
 
 public:
-  Adc(ADC_TypeDef &periph, const AdcConfig &cfg)
-      : _periph(periph), _cfg(cfg) {
+  Adc(ADC_TypeDef &periph, const AdcConfig &cfg) : _periph(periph), _cfg(cfg) {
     if (&_periph == ADC1 || &_periph == ADC2 || &_periph == ADC3) {
       reg::set(RCC->APB2ENR, RCC_APB2ENR_ADC1EN);
     }
     __DSB();
     reg::clear(_periph.CR1, ADC_CR1_RES);
-    const uint32_t res = (_cfg.resolutionBits == 12U) ? 0U
+    const uint32_t res = (_cfg.resolutionBits == 12U)   ? 0U
                          : (_cfg.resolutionBits == 10U) ? 1U
                          : (_cfg.resolutionBits == 8U)  ? 2U
                                                         : 3U;
@@ -39,7 +38,8 @@ public:
     }
     reg::modify(_periph.SQR3, ADC_SQR3_SQ1, channel << ADC_SQR3_SQ1_Pos);
     reg::modify(_periph.SQR1, ADC_SQR1_L, 0U);
-    const uint32_t smp = channel < 10U ? (uint32_t{_cfg.sampleCycles} & 0x7U) : 0U;
+    const uint32_t smp =
+        channel < 10U ? (uint32_t{_cfg.sampleCycles} & 0x7U) : 0U;
     const uint32_t shift = (channel < 10U ? channel : (channel - 10U)) * 3U;
     if (channel < 10U) {
       reg::modify(_periph.SMPR2, 0x7U << shift, smp << shift);
@@ -50,7 +50,8 @@ public:
     for (uint32_t i = 0, n = getTimeoutLoops(); i < n; ++i) {
       if (reg::read(_periph.SR, ADC_SR_EOC)) {
         return Result<uint16_t>{
-            static_cast<uint16_t>(reg::get(_periph.DR) & 0xFFFFU)};
+            static_cast<uint16_t>(reg::get(_periph.DR) & 0xFFFFU)
+        };
       }
     }
     return Result<uint16_t>{Status::Timeout};

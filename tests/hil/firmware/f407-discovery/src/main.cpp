@@ -100,9 +100,7 @@ bool configurePll168FromHse() {
       return false;
     }
   }
-  driver::reg::modify(
-      FLASH->ACR, FLASH_ACR_LATENCY_Msk, FLASH_ACR_LATENCY_5WS
-  );
+  driver::reg::modify(FLASH->ACR, FLASH_ACR_LATENCY_Msk, FLASH_ACR_LATENCY_5WS);
   driver::reg::modify(RCC->CFGR, RCC_CFGR_SW, RCC_CFGR_SW_PLL);
   for (uint32_t i = 0, n = driver::stm32f4::getTimeoutLoops(); i < n; ++i) {
     if ((driver::reg::get(RCC->CFGR) & RCC_CFGR_SWS) == RCC_CFGR_SWS_PLL) {
@@ -113,9 +111,8 @@ bool configurePll168FromHse() {
   return false;
 }
 
-testing::hil::ClockReport makeReport(
-    const char *source, uint32_t expected, bool switch_ok
-) {
+testing::hil::ClockReport
+makeReport(const char *source, uint32_t expected, bool switch_ok) {
   return testing::hil::ClockReport{
       .source = source,
       .expected_hz = expected,
@@ -129,8 +126,10 @@ testing::hil::ClockReport makeReport(
 }
 
 bool emitClock(
-    testing::hil::RttEventSink &sink, const testing::hil::ClockReport &report,
-    char *evidence, size_t evidence_cap
+    testing::hil::RttEventSink &sink,
+    const testing::hil::ClockReport &report,
+    char *evidence,
+    size_t evidence_cap
 ) {
   const testing::hil::ClockVerdict verdict =
       testing::hil::evaluateClock(report);
@@ -140,13 +139,21 @@ bool emitClock(
   const bool ok = sink.info(HIL_BUILD_ID, "hil-suite", evidence);
   const char *check_id = report.source;
   (void) sink.result(
-      HIL_BUILD_ID, "hil-suite", verdict.ok ? "PASS" : "FAIL", check_id
+      HIL_BUILD_ID,
+      "hil-suite",
+      verdict.ok ? "PASS" : "FAIL",
+      check_id
   );
   char status[16];
   __builtin_snprintf(
-      status, sizeof(status), "%s-%s", report.source, verdict.ok ? "ok" : "fail"
+      status,
+      sizeof(status),
+      "%s-%s",
+      report.source,
+      verdict.ok ? "ok" : "fail"
   );
-  (void) sink.result(HIL_BUILD_ID, "hil-suite", verdict.ok ? "PASS" : "FAIL", status);
+  (void) sink
+      .result(HIL_BUILD_ID, "hil-suite", verdict.ok ? "PASS" : "FAIL", status);
   return ok && verdict.ok;
 }
 
@@ -159,16 +166,18 @@ bool runUartLoopback(testing::hil::RttEventSink &sink) {
   uint8_t received[16]{};
   size_t got = 0;
   for (uint32_t attempt = 0; attempt < 4 && got < sizeof(received); ++attempt) {
-    got += g_uart.read(std::span<uint8_t>{received + got, sizeof(received) - got});
+    got +=
+        g_uart.read(std::span<uint8_t>{received + got, sizeof(received) - got});
   }
-  const testing::hil::UartOutcome outcome =
-      testing::hil::evaluateUartLoopback(
-          std::span<const uint8_t>{pattern, sizeof(pattern)},
-          std::span<const uint8_t>{received, got}, got == 0
-      );
+  const testing::hil::UartOutcome outcome = testing::hil::evaluateUartLoopback(
+      std::span<const uint8_t>{pattern, sizeof(pattern)},
+      std::span<const uint8_t>{received, got},
+      got == 0
+  );
   const bool ok = outcome == testing::hil::UartOutcome::Pass;
   (void) sink.result(
-      HIL_BUILD_ID, "hil-suite",
+      HIL_BUILD_ID,
+      "hil-suite",
       testing::hil::uartOutcomeStatus(outcome),
       testing::hil::uartOutcomeCheckId(outcome)
   );
@@ -177,7 +186,9 @@ bool runUartLoopback(testing::hil::RttEventSink &sink) {
 
 }  // namespace
 
-extern "C" void USART2_IRQHandler() { g_uart.irqHandler(); }
+extern "C" void USART2_IRQHandler() {
+  g_uart.irqHandler();
+}
 
 extern "C" void __initialize_hardware() {
   driver::reg::set(RCC->AHB1ENR, RCC_AHB1ENR_GPIOAEN);

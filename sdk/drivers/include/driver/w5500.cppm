@@ -36,7 +36,8 @@ private:
   CsDriver &_cs;
   Config _cfg;
 
-  [[nodiscard]] Status writeReg16(uint16_t addr, std::span<const uint8_t> data) {
+  [[nodiscard]] Status
+  writeReg16(uint16_t addr, std::span<const uint8_t> data) {
     const uint8_t header[3] = {
         static_cast<uint8_t>(addr >> 8),
         static_cast<uint8_t>(addr & 0xFFU),

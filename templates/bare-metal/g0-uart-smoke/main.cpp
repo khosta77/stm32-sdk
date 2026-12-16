@@ -63,7 +63,9 @@ constexpr char kMessage[] = "g0 uart smoke ready\n";
 
 }  // namespace
 
-extern "C" void USART1_IRQHandler() { g_console.irqHandler(); }
+extern "C" void USART1_IRQHandler() {
+  g_console.irqHandler();
+}
 
 extern "C" void __initialize_hardware() {
   (void) driver::stm32g0::configureHsi16();
@@ -73,7 +75,8 @@ extern "C" void __initialize_hardware() {
 
 int main() {
   uint8_t message[] = "g0 uart smoke ready\n";
-  (void) g_console.write(std::span<const uint8_t>{message, sizeof(kMessage) - 1});
+  (void) g_console.write(std::span<const uint8_t>{message, sizeof(kMessage) - 1}
+  );
 
   uint8_t rx[32]{};
   const size_t n = g_console.read(std::span<uint8_t>{rx, sizeof(rx)});

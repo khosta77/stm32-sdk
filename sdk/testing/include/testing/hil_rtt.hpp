@@ -32,55 +32,93 @@ struct RttControlBlock {
 };
 
 inline size_t formatStart(
-    char *out, size_t cap, const char *build, const char *test, uint32_t seq
+    char *out,
+    size_t cap,
+    const char *build,
+    const char *test,
+    uint32_t seq
 ) {
   if (cap == 0) {
     return 0;
   }
   int n = __builtin_snprintf(
-      out, cap, "RTT/1 BUILD %s TEST %s SEQ %lu START\n", build, test, static_cast<unsigned long>(seq)
+      out,
+      cap,
+      "RTT/1 BUILD %s TEST %s SEQ %lu START\n",
+      build,
+      test,
+      static_cast<unsigned long>(seq)
   );
   return n > 0 ? static_cast<size_t>(n) : 0;
 }
 
 inline size_t formatInfo(
-    char *out, size_t cap, const char *build, const char *test, uint32_t seq,
+    char *out,
+    size_t cap,
+    const char *build,
+    const char *test,
+    uint32_t seq,
     const char *msg
 ) {
   if (cap == 0) {
     return 0;
   }
   int n = __builtin_snprintf(
-      out, cap, "RTT/1 BUILD %s TEST %s SEQ %lu INFO %s\n", build, test,
-      static_cast<unsigned long>(seq), msg
+      out,
+      cap,
+      "RTT/1 BUILD %s TEST %s SEQ %lu INFO %s\n",
+      build,
+      test,
+      static_cast<unsigned long>(seq),
+      msg
   );
   return n > 0 ? static_cast<size_t>(n) : 0;
 }
 
 inline size_t formatResult(
-    char *out, size_t cap, const char *build, const char *test, uint32_t seq,
-    const char *status, const char *check
+    char *out,
+    size_t cap,
+    const char *build,
+    const char *test,
+    uint32_t seq,
+    const char *status,
+    const char *check
 ) {
   if (cap == 0) {
     return 0;
   }
   int n = __builtin_snprintf(
-      out, cap, "RTT/1 BUILD %s TEST %s SEQ %lu RESULT %s %s\n", build, test,
-      static_cast<unsigned long>(seq), status, check
+      out,
+      cap,
+      "RTT/1 BUILD %s TEST %s SEQ %lu RESULT %s %s\n",
+      build,
+      test,
+      static_cast<unsigned long>(seq),
+      status,
+      check
   );
   return n > 0 ? static_cast<size_t>(n) : 0;
 }
 
 inline size_t formatEnd(
-    char *out, size_t cap, const char *build, const char *test, uint32_t seq,
+    char *out,
+    size_t cap,
+    const char *build,
+    const char *test,
+    uint32_t seq,
     const char *status
 ) {
   if (cap == 0) {
     return 0;
   }
   int n = __builtin_snprintf(
-      out, cap, "RTT/1 BUILD %s TEST %s SEQ %lu END %s\n", build, test,
-      static_cast<unsigned long>(seq), status
+      out,
+      cap,
+      "RTT/1 BUILD %s TEST %s SEQ %lu END %s\n",
+      build,
+      test,
+      static_cast<unsigned long>(seq),
+      status
   );
   return n > 0 ? static_cast<size_t>(n) : 0;
 }
@@ -124,8 +162,12 @@ public:
     return writeLine(line, n);
   }
 
-  bool result(const char *build, const char *test, const char *status,
-              const char *check) {
+  bool result(
+      const char *build,
+      const char *test,
+      const char *status,
+      const char *check
+  ) {
     char line[192];
     const uint32_t seq = ++_seq;
     const size_t n =

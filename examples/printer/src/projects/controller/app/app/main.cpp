@@ -23,13 +23,41 @@ using driver::stm32g0::GpioPin;
 using driver::stm32g0::Uart;
 
 namespace {
-GpioPin g_tx{*GPIOA, gpio<{.pin = 9, .mode = PinMode::AlternateFunction, .pull = PullMode::None, .speed = OutputSpeed::VeryHigh, .type = OutputType::PushPull, .af = 1}>()};
-GpioPin g_rx{*GPIOA, gpio<{.pin = 10, .mode = PinMode::AlternateFunction, .pull = PullMode::None, .speed = OutputSpeed::VeryHigh, .type = OutputType::PushPull, .af = 1}>()};
-Uart<256, 256> g_console{*USART1, USART1_IRQn, uart<{.baudrate = 115200, .dataBits = DataBits::Eight, .stopBits = StopBits::One, .parity = Parity::None}>()};
+GpioPin g_tx{
+    *GPIOA,
+    gpio<
+        {.pin = 9,
+         .mode = PinMode::AlternateFunction,
+         .pull = PullMode::None,
+         .speed = OutputSpeed::VeryHigh,
+         .type = OutputType::PushPull,
+         .af = 1}>()
+};
+GpioPin g_rx{
+    *GPIOA,
+    gpio<
+        {.pin = 10,
+         .mode = PinMode::AlternateFunction,
+         .pull = PullMode::None,
+         .speed = OutputSpeed::VeryHigh,
+         .type = OutputType::PushPull,
+         .af = 1}>()
+};
+Uart<256, 256> g_console{
+    *USART1,
+    USART1_IRQn,
+    uart<
+        {.baudrate = 115200,
+         .dataBits = DataBits::Eight,
+         .stopBits = StopBits::One,
+         .parity = Parity::None}>()
+};
 char g_line[64];
 }  // namespace
 
-extern "C" void USART1_IRQHandler() { g_console.irqHandler(); }
+extern "C" void USART1_IRQHandler() {
+  g_console.irqHandler();
+}
 
 extern "C" void __initialize_hardware() {
   (void) driver::stm32g0::configureHsi16();
@@ -39,7 +67,9 @@ extern "C" void __initialize_hardware() {
 
 int main() {
   const size_t n = uart_protocol::formatTelemetry(g_line, sizeof(g_line), 3300);
-  (void) g_console.write(std::span<const uint8_t>{reinterpret_cast<const uint8_t *>(g_line), n});
+  (void) g_console.write(
+      std::span<const uint8_t>{reinterpret_cast<const uint8_t *>(g_line), n}
+  );
   for (;;) {
     __NOP();
   }

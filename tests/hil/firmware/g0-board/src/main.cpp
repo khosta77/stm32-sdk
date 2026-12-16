@@ -34,12 +34,32 @@ constexpr UartConfig kUartConfig{
     .stopBits = StopBits::One,
     .parity = Parity::None,
 };
-GpioPin g_tx{*GPIOA, gpio<{.pin = 9, .mode = PinMode::AlternateFunction, .pull = PullMode::None, .speed = OutputSpeed::VeryHigh, .type = OutputType::PushPull, .af = 1}>()};
-GpioPin g_rx{*GPIOA, gpio<{.pin = 10, .mode = PinMode::AlternateFunction, .pull = PullMode::None, .speed = OutputSpeed::VeryHigh, .type = OutputType::PushPull, .af = 1}>()};
+GpioPin g_tx{
+    *GPIOA,
+    gpio<
+        {.pin = 9,
+         .mode = PinMode::AlternateFunction,
+         .pull = PullMode::None,
+         .speed = OutputSpeed::VeryHigh,
+         .type = OutputType::PushPull,
+         .af = 1}>()
+};
+GpioPin g_rx{
+    *GPIOA,
+    gpio<
+        {.pin = 10,
+         .mode = PinMode::AlternateFunction,
+         .pull = PullMode::None,
+         .speed = OutputSpeed::VeryHigh,
+         .type = OutputType::PushPull,
+         .af = 1}>()
+};
 Uart<256, 256> g_console{*USART1, USART1_IRQn, kUartConfig};
 }  // namespace
 
-extern "C" void USART1_IRQHandler() { g_console.irqHandler(); }
+extern "C" void USART1_IRQHandler() {
+  g_console.irqHandler();
+}
 
 extern "C" void __initialize_hardware() {
   (void) driver::stm32g0::configureHsi16();
@@ -62,10 +82,16 @@ int main() {
   };
   const auto verdict = testing::hil::evaluateClock(report);
   char evidence[192];
-  const size_t n = testing::hil::formatClockEvidence(evidence, sizeof(evidence), report);
+  const size_t n =
+      testing::hil::formatClockEvidence(evidence, sizeof(evidence), report);
   evidence[n] = '\0';
   (void) sink.info(HIL_BUILD_ID, "hil-suite", evidence);
-  (void) sink.result(HIL_BUILD_ID, "hil-suite", verdict.ok ? "PASS" : "FAIL", "clock-hsi16");
+  (void) sink.result(
+      HIL_BUILD_ID,
+      "hil-suite",
+      verdict.ok ? "PASS" : "FAIL",
+      "clock-hsi16"
+  );
   uint8_t pattern[16];
   for (size_t i = 0; i < sizeof(pattern); ++i) {
     pattern[i] = static_cast<uint8_t>(0x41U + i * 3U);
@@ -74,14 +100,21 @@ int main() {
   uint8_t received[16]{};
   size_t got = 0;
   for (uint32_t attempt = 0; attempt < 4 && got < sizeof(received); ++attempt) {
-    got += g_console.read(std::span<uint8_t>{received + got, sizeof(received) - got});
+    got += g_console.read(
+        std::span<uint8_t>{received + got, sizeof(received) - got}
+    );
   }
   const auto outcome = testing::hil::evaluateUartLoopback(
       std::span<const uint8_t>{pattern, sizeof(pattern)},
-      std::span<const uint8_t>{received, got}, got == 0);
+      std::span<const uint8_t>{received, got},
+      got == 0
+  );
   (void) sink.result(
-      HIL_BUILD_ID, "hil-suite", testing::hil::uartOutcomeStatus(outcome),
-      testing::hil::uartOutcomeCheckId(outcome));
+      HIL_BUILD_ID,
+      "hil-suite",
+      testing::hil::uartOutcomeStatus(outcome),
+      testing::hil::uartOutcomeCheckId(outcome)
+  );
   const bool all_ok = verdict.ok && outcome == testing::hil::UartOutcome::Pass;
   (void) sink.end(HIL_BUILD_ID, "hil-suite", all_ok ? "PASS" : "FAIL");
   for (;;) {

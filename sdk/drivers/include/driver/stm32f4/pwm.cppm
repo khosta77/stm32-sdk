@@ -20,25 +20,44 @@ class Pwm {
   [[nodiscard]] static uint32_t timerClock() { return 84000000U; }
 
   [[nodiscard]] static volatile uint32_t &ccr(TIM_TypeDef &tim, uint8_t ch) {
-    if (ch == 1) return tim.CCR1;
-    if (ch == 2) return tim.CCR2;
-    if (ch == 3) return tim.CCR3;
+    if (ch == 1)
+      return tim.CCR1;
+    if (ch == 2)
+      return tim.CCR2;
+    if (ch == 3)
+      return tim.CCR3;
     return tim.CCR4;
   }
 
   void outputEnable() {
     if (_channel == 1) {
       reg::set(_tim.CCER, TIM_CCER_CC1E);
-      reg::modify(_tim.CCMR1, TIM_CCMR1_OC1M, TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_2);
+      reg::modify(
+          _tim.CCMR1,
+          TIM_CCMR1_OC1M,
+          TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_2
+      );
     } else if (_channel == 2) {
       reg::set(_tim.CCER, TIM_CCER_CC2E);
-      reg::modify(_tim.CCMR1, TIM_CCMR1_OC2M, TIM_CCMR1_OC2M_1 | TIM_CCMR1_OC2M_2);
+      reg::modify(
+          _tim.CCMR1,
+          TIM_CCMR1_OC2M,
+          TIM_CCMR1_OC2M_1 | TIM_CCMR1_OC2M_2
+      );
     } else if (_channel == 3) {
       reg::set(_tim.CCER, TIM_CCER_CC3E);
-      reg::modify(_tim.CCMR2, TIM_CCMR2_OC3M, TIM_CCMR2_OC3M_1 | TIM_CCMR2_OC3M_2);
+      reg::modify(
+          _tim.CCMR2,
+          TIM_CCMR2_OC3M,
+          TIM_CCMR2_OC3M_1 | TIM_CCMR2_OC3M_2
+      );
     } else {
       reg::set(_tim.CCER, TIM_CCER_CC4E);
-      reg::modify(_tim.CCMR2, TIM_CCMR2_OC4M, TIM_CCMR2_OC4M_1 | TIM_CCMR2_OC4M_2);
+      reg::modify(
+          _tim.CCMR2,
+          TIM_CCMR2_OC4M,
+          TIM_CCMR2_OC4M_1 | TIM_CCMR2_OC4M_2
+      );
     }
   }
 
@@ -49,7 +68,8 @@ public:
   }
 
   [[nodiscard]] Status configure(const PwmConfig &cfg) {
-    if (cfg.frequencyHz == 0 || cfg.dutyPercent > 100 || _channel < 1 || _channel > 4) {
+    if (cfg.frequencyHz == 0 || cfg.dutyPercent > 100 || _channel < 1 ||
+        _channel > 4) {
       return Status::InvalidArg;
     }
     _cfg = cfg;

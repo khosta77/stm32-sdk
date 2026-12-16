@@ -3,13 +3,13 @@
 #include <cstdio>
 #include <cstring>
 
-#include "testing/unit_test.hpp"
 #include "testing/hil_uart_check.hpp"
+#include "testing/unit_test.hpp"
 
 import testing.mock;
 
-using testing::hil::UartOutcome;
 using testing::hil::evaluateUartLoopback;
+using testing::hil::UartOutcome;
 using testing::hil::uartOutcomeCheckId;
 using testing::hil::uartOutcomeStatus;
 
@@ -40,18 +40,24 @@ TEST(hil_uart_loopback_corrupted_and_timeout) {
   );
   uint8_t none[1] = {0};
   EXPECT_EQ(
-      evaluateUartLoopback({pattern, 4}, {none, 0}, true) == UartOutcome::Timeout,
+      evaluateUartLoopback({pattern, 4}, {none, 0}, true) ==
+          UartOutcome::Timeout,
       true
   );
   EXPECT_EQ(
-      std::strcmp(uartOutcomeCheckId(UartOutcome::Timeout), "uart-timeout") == 0,
+      std::strcmp(uartOutcomeCheckId(UartOutcome::Timeout), "uart-timeout") ==
+          0,
       true
   );
   EXPECT_EQ(
-      std::strcmp(uartOutcomeCheckId(UartOutcome::Mismatch), "uart-mismatch") == 0,
+      std::strcmp(uartOutcomeCheckId(UartOutcome::Mismatch), "uart-mismatch") ==
+          0,
       true
   );
-  EXPECT_EQ(std::strcmp(uartOutcomeStatus(UartOutcome::Mismatch), "FAIL") == 0, true);
+  EXPECT_EQ(
+      std::strcmp(uartOutcomeStatus(UartOutcome::Mismatch), "FAIL") == 0,
+      true
+  );
 }
 
 int main() {

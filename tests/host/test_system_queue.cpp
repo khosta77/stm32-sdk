@@ -88,13 +88,25 @@ TEST(work_queue_due_ticks_and_periodic_rearm) {
 TEST(work_queue_many_items_no_duplicates) {
   WorkQueue q;
   RunLog log;
-  Job jobs[8] = {{&log, 0}, {&log, 1}, {&log, 2}, {&log, 3},
-                 {&log, 4}, {&log, 5}, {&log, 6}, {&log, 7}};
+  Job jobs[8] = {
+      {&log, 0},
+      {&log, 1},
+      {&log, 2},
+      {&log, 3},
+      {&log, 4},
+      {&log, 5},
+      {&log, 6},
+      {&log, 7}
+  };
   WorkItem items[8] = {
-      WorkItem::bind<&Job::run>(jobs[0]), WorkItem::bind<&Job::run>(jobs[1]),
-      WorkItem::bind<&Job::run>(jobs[2]), WorkItem::bind<&Job::run>(jobs[3]),
-      WorkItem::bind<&Job::run>(jobs[4]), WorkItem::bind<&Job::run>(jobs[5]),
-      WorkItem::bind<&Job::run>(jobs[6]), WorkItem::bind<&Job::run>(jobs[7]),
+      WorkItem::bind<&Job::run>(jobs[0]),
+      WorkItem::bind<&Job::run>(jobs[1]),
+      WorkItem::bind<&Job::run>(jobs[2]),
+      WorkItem::bind<&Job::run>(jobs[3]),
+      WorkItem::bind<&Job::run>(jobs[4]),
+      WorkItem::bind<&Job::run>(jobs[5]),
+      WorkItem::bind<&Job::run>(jobs[6]),
+      WorkItem::bind<&Job::run>(jobs[7]),
   };
   for (size_t round = 0; round < 3; ++round) {
     for (size_t i = 0; i < 8; ++i) {

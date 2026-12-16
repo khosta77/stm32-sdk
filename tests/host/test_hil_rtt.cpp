@@ -3,8 +3,8 @@
 #include <cstdio>
 #include <cstring>
 
-#include "testing/unit_test.hpp"
 #include "testing/hil_rtt.hpp"
+#include "testing/unit_test.hpp"
 
 import driver.types;
 

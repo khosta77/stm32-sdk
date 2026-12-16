@@ -2,8 +2,8 @@
 #define STM32_SDK_TESTING_HIL_UART_CHECK_HPP
 
 #include <cstddef>
-#include <span>
 #include <cstdint>
+#include <span>
 
 namespace testing::hil {
 
@@ -14,7 +14,8 @@ enum class UartOutcome : uint8_t {
 };
 
 inline UartOutcome evaluateUartLoopback(
-    std::span<const uint8_t> sent, std::span<const uint8_t> received,
+    std::span<const uint8_t> sent,
+    std::span<const uint8_t> received,
     bool timed_out
 ) {
   if (timed_out || received.empty()) {

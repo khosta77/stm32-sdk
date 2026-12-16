@@ -7,13 +7,20 @@ size_t formatTelemetry(char *out, size_t cap, uint32_t sensor_mv) {
     return 0;
   }
   const int n = __builtin_snprintf(
-      out, cap, "TELEMETRY mv=%lu\r\n", static_cast<unsigned long>(sensor_mv)
+      out,
+      cap,
+      "TELEMETRY mv=%lu\r\n",
+      static_cast<unsigned long>(sensor_mv)
   );
   return n > 0 ? static_cast<size_t>(n) : 0;
 }
 
 bool parseCommand(
-    const char *line, size_t len, char *out, size_t cap, size_t &out_len
+    const char *line,
+    size_t len,
+    char *out,
+    size_t cap,
+    size_t &out_len
 ) {
   out_len = 0;
   if (line == nullptr || out == nullptr || cap == 0) {
@@ -35,9 +42,17 @@ bool parseCommand(
 namespace gcode {
 namespace {
 
-bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\r'; }
+bool isSpace(char c) {
+  return c == ' ' || c == '\t' || c == '\r';
+}
 
-bool parseWord(const char *line, size_t len, size_t &pos, char &letter, int32_t &value) {
+bool parseWord(
+    const char *line,
+    size_t len,
+    size_t &pos,
+    char &letter,
+    int32_t &value
+) {
   while (pos < len && isSpace(line[pos])) {
     ++pos;
   }
@@ -68,7 +83,11 @@ bool parseWord(const char *line, size_t len, size_t &pos, char &letter, int32_t 
 }  // namespace
 
 size_t processLine(
-    MachineState &state, const char *line, size_t len, char *out, size_t cap
+    MachineState &state,
+    const char *line,
+    size_t len,
+    char *out,
+    size_t cap
 ) {
   if (line == nullptr || out == nullptr || cap == 0) {
     return 0;
@@ -77,7 +96,9 @@ size_t processLine(
   char letter = 0;
   int32_t code = 0;
   if (!parseWord(line, len, pos, letter, code) || letter != 'G') {
-    return static_cast<size_t>(__builtin_snprintf(out, cap, "error bad-command\n"));
+    return static_cast<size_t>(
+        __builtin_snprintf(out, cap, "error bad-command\n")
+    );
   }
   if (code == 90) {
     state.absolute = true;
@@ -98,7 +119,9 @@ size_t processLine(
       char field = 0;
       int32_t value = 0;
       if (!parseWord(line, len, pos, field, value)) {
-        return static_cast<size_t>(__builtin_snprintf(out, cap, "error bad-argument\n"));
+        return static_cast<size_t>(
+            __builtin_snprintf(out, cap, "error bad-argument\n")
+        );
       }
       if (field == 'X') {
         x = state.absolute ? value : state.x + value;
@@ -107,20 +130,30 @@ size_t processLine(
         y = state.absolute ? value : state.y + value;
         have_y = true;
       } else {
-        return static_cast<size_t>(__builtin_snprintf(out, cap, "error bad-field\n"));
+        return static_cast<size_t>(
+            __builtin_snprintf(out, cap, "error bad-field\n")
+        );
       }
     }
     if (!have_x && !have_y) {
-      return static_cast<size_t>(__builtin_snprintf(out, cap, "error missing-axis\n"));
+      return static_cast<size_t>(
+          __builtin_snprintf(out, cap, "error missing-axis\n")
+      );
     }
     state.x = x;
     state.y = y;
   } else {
-    return static_cast<size_t>(__builtin_snprintf(out, cap, "error unsupported\n"));
+    return static_cast<size_t>(
+        __builtin_snprintf(out, cap, "error unsupported\n")
+    );
   }
   const int n = __builtin_snprintf(
-      out, cap, "ok X=%ld Y=%ld %s\n", static_cast<long>(state.x),
-      static_cast<long>(state.y), state.absolute ? "G90" : "G91"
+      out,
+      cap,
+      "ok X=%ld Y=%ld %s\n",
+      static_cast<long>(state.x),
+      static_cast<long>(state.y),
+      state.absolute ? "G90" : "G91"
   );
   return n > 0 ? static_cast<size_t>(n) : 0;
 }

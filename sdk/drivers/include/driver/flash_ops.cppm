@@ -18,30 +18,43 @@ struct G0b1Geometry {
 
 using driver::Status;
 
-inline Status validateRead(uint32_t addr, size_t len, uint32_t base, uint32_t capacity) {
+inline Status
+validateRead(uint32_t addr, size_t len, uint32_t base, uint32_t capacity) {
   if (len == 0) {
     return Status::Ok;
   }
-  if (addr < base || addr - base >= capacity || len > capacity - (addr - base)) {
+  if (addr < base || addr - base >= capacity ||
+      len > capacity - (addr - base)) {
     return Status::InvalidArg;
   }
   return Status::Ok;
 }
 
-inline Status validateErasePage(uint32_t addr, uint32_t base, uint32_t capacity, uint32_t pageSize) {
-  if (addr < base || addr - base >= capacity || ((addr - base) % pageSize) != 0) {
+inline Status validateErasePage(
+    uint32_t addr,
+    uint32_t base,
+    uint32_t capacity,
+    uint32_t pageSize
+) {
+  if (addr < base || addr - base >= capacity ||
+      ((addr - base) % pageSize) != 0) {
     return Status::InvalidArg;
   }
   return Status::Ok;
 }
 
 inline Status validateWrite(
-    uint32_t addr, size_t len, uint32_t base, uint32_t capacity, uint32_t granularity
+    uint32_t addr,
+    size_t len,
+    uint32_t base,
+    uint32_t capacity,
+    uint32_t granularity
 ) {
   if (len == 0) {
     return Status::Ok;
   }
-  if (addr < base || addr - base >= capacity || len > capacity - (addr - base)) {
+  if (addr < base || addr - base >= capacity ||
+      len > capacity - (addr - base)) {
     return Status::InvalidArg;
   }
   if ((addr % granularity) != 0 || (len % granularity) != 0) {

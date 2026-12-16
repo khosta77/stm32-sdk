@@ -29,10 +29,10 @@ struct ClockVerdict {
 // changes the calculated verdict.
 inline ClockVerdict evaluateClock(const ClockReport &report) {
   const bool ready = (report.source == nullptr) ? false
-                    : (report.source[0] == 'h' && report.source[1] == 's' &&
-                       report.source[2] == 'e')
-                        ? (report.hse_ready && report.pll_ready)
-                        : report.hsi_ready;
+                     : (report.source[0] == 'h' && report.source[1] == 's' &&
+                        report.source[2] == 'e')
+                         ? (report.hse_ready && report.pll_ready)
+                         : report.hsi_ready;
   if (!report.switch_ok) {
     return {false, "clock-switch", "clock switch failed"};
   }
@@ -45,21 +45,23 @@ inline ClockVerdict evaluateClock(const ClockReport &report) {
   return {true, "clock", "calculated frequency matches"};
 }
 
-inline size_t formatClockEvidence(
-    char *out, size_t cap, const ClockReport &report
-) {
+inline size_t
+formatClockEvidence(char *out, size_t cap, const ClockReport &report) {
   if (cap == 0) {
     return 0;
   }
   int n = __builtin_snprintf(
-      out, cap,
+      out,
+      cap,
       "source=%s expected=%lu calculated=%lu measured=%lu hsi_ready=%u "
       "hse_ready=%u pll_ready=%u switch_ok=%u",
       report.source != nullptr ? report.source : "none",
       static_cast<unsigned long>(report.expected_hz),
       static_cast<unsigned long>(report.calculated_hz),
-      static_cast<unsigned long>(report.measured_hz), report.hsi_ready ? 1U : 0U,
-      report.hse_ready ? 1U : 0U, report.pll_ready ? 1U : 0U,
+      static_cast<unsigned long>(report.measured_hz),
+      report.hsi_ready ? 1U : 0U,
+      report.hse_ready ? 1U : 0U,
+      report.pll_ready ? 1U : 0U,
       report.switch_ok ? 1U : 0U
   );
   return n > 0 ? static_cast<size_t>(n) : 0;

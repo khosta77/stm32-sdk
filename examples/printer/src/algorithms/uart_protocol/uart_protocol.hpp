@@ -7,9 +7,15 @@
 namespace uart_protocol {
 
 size_t formatTelemetry(char *out, size_t cap, uint32_t sensor_mv);
-bool parseCommand(const char *line, size_t len, char *out, size_t cap, size_t &out_len);
+bool parseCommand(
+    const char *line,
+    size_t len,
+    char *out,
+    size_t cap,
+    size_t &out_len
+);
 
-}
+}  // namespace uart_protocol
 
 namespace gcode {
 
@@ -20,7 +26,11 @@ struct MachineState {
 };
 
 size_t processLine(
-    MachineState &state, const char *line, size_t len, char *out, size_t cap
+    MachineState &state,
+    const char *line,
+    size_t len,
+    char *out,
+    size_t cap
 );
 
 }  // namespace gcode

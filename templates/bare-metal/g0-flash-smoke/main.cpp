@@ -16,7 +16,9 @@ int main() {
   const uint32_t storageBase =
       storage::layout::g0b1ccTwoSlotLayout.base +
       storage::layout::g0b1ccTwoSlotLayout.regions[3].offset;
-  const uint8_t page = static_cast<uint8_t>(storage::layout::g0b1ccTwoSlotLayout.regions[3].offset / 2048U);
+  const uint8_t page = static_cast<uint8_t>(
+      storage::layout::g0b1ccTwoSlotLayout.regions[3].offset / 2048U
+  );
   InternalFlash flash;
   (void) flash.eraseSector(page);
   const uint8_t data[8] = {1, 2, 3, 4, 5, 6, 7, 8};

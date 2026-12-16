@@ -16,8 +16,7 @@ class Adc {
   AdcConfig _cfg;
 
 public:
-  Adc(ADC_TypeDef &periph, const AdcConfig &cfg)
-      : _periph(periph), _cfg(cfg) {
+  Adc(ADC_TypeDef &periph, const AdcConfig &cfg) : _periph(periph), _cfg(cfg) {
     reg::set(RCC->APBENR2, RCC_APBENR2_ADCEN);
     __DSB();
     reg::set(_periph.CR, ADC_CR_ADVREGEN);
@@ -42,7 +41,8 @@ public:
     for (uint32_t i = 0, n = getTimeoutLoops(); i < n; ++i) {
       if (reg::read(_periph.ISR, ADC_ISR_EOC)) {
         return Result<uint16_t>{
-            static_cast<uint16_t>(reg::get(_periph.DR) & 0xFFFFU)};
+            static_cast<uint16_t>(reg::get(_periph.DR) & 0xFFFFU)
+        };
       }
     }
     return Result<uint16_t>{Status::Timeout};

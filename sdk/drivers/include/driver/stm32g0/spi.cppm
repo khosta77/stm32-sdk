@@ -70,9 +70,8 @@ public:
     return Status::Ok;
   }
 
-  [[nodiscard]] Status transfer(
-      std::span<const uint8_t> tx, std::span<uint8_t> rx
-  ) {
+  [[nodiscard]] Status
+  transfer(std::span<const uint8_t> tx, std::span<uint8_t> rx) {
     const size_t len = tx.size() < rx.size() ? tx.size() : rx.size();
     for (size_t i = 0; i < len; ++i) {
       Status st = waitTx();

@@ -17,15 +17,21 @@ import driver.stm32g0.clock;
 
 namespace driver::stm32g0::detail {
 
-void dsb() { __DSB(); }
+void dsb() {
+  __DSB();
+}
 
 void nvicSetPriority(IRQn_Type irq, uint32_t prio) {
   NVIC_SetPriority(irq, prio);
 }
 
-void nvicEnableIRQ(IRQn_Type irq) { NVIC_EnableIRQ(irq); }
+void nvicEnableIRQ(IRQn_Type irq) {
+  NVIC_EnableIRQ(irq);
+}
 
-void nvicDisableIRQ(IRQn_Type irq) { NVIC_DisableIRQ(irq); }
+void nvicDisableIRQ(IRQn_Type irq) {
+  NVIC_DisableIRQ(irq);
+}
 
 }  // namespace driver::stm32g0::detail
 
@@ -43,10 +49,12 @@ template <
     UartMode Mode = UartMode::Interrupt>
 class Uart {
   static_assert(
-      (RxBufSize & (RxBufSize - 1)) == 0, "RxBufSize must be power of 2"
+      (RxBufSize & (RxBufSize - 1)) == 0,
+      "RxBufSize must be power of 2"
   );
   static_assert(
-      (TxBufSize & (TxBufSize - 1)) == 0, "TxBufSize must be power of 2"
+      (TxBufSize & (TxBufSize - 1)) == 0,
+      "TxBufSize must be power of 2"
   );
   static_assert(RxBufSize >= 16, "RxBufSize too small");
   static_assert(TxBufSize >= 16, "TxBufSize too small");

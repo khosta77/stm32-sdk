@@ -64,12 +64,14 @@ TEST(adc_contract_channels_timeout_and_missing_role) {
   adc.timeout = true;
   EXPECT_EQ(adc.read(4).status(), Status::Timeout);
   MockAdc *role = nullptr;
-  auto missing = role == nullptr ? Result<uint16_t>{Status::None} : role->read(0);
+  auto missing =
+      role == nullptr ? Result<uint16_t>{Status::None} : role->read(0);
   EXPECT_EQ(missing.status(), Status::None);
 }
 
 TEST(pwm_contract_duty_and_missing_role) {
-  static constexpr PwmConfig cfg = driver::pwm<{.frequencyHz = 1000, .dutyPercent = 50}>();
+  static constexpr PwmConfig cfg =
+      driver::pwm<{.frequencyHz = 1000, .dutyPercent = 50}>();
   MockPwm pwm;
   EXPECT_EQ(pwm.configure(cfg), Status::Ok);
   EXPECT_EQ(pwm.setDuty(25), Status::Ok);

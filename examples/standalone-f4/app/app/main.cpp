@@ -21,12 +21,40 @@ using driver::stm32f4::GpioPin;
 using driver::stm32f4::Uart;
 
 namespace {
-GpioPin g_tx{*GPIOA, gpio<{.pin = 2, .mode = PinMode::AlternateFunction, .pull = PullMode::None, .speed = OutputSpeed::VeryHigh, .type = OutputType::PushPull, .af = 7}>()};
-GpioPin g_rx{*GPIOA, gpio<{.pin = 3, .mode = PinMode::AlternateFunction, .pull = PullMode::None, .speed = OutputSpeed::VeryHigh, .type = OutputType::PushPull, .af = 7}>()};
-Uart<256, 256> g_console{*USART2, USART2_IRQn, uart<{.baudrate = 115200, .dataBits = DataBits::Eight, .stopBits = StopBits::One, .parity = Parity::None}>()};
+GpioPin g_tx{
+    *GPIOA,
+    gpio<
+        {.pin = 2,
+         .mode = PinMode::AlternateFunction,
+         .pull = PullMode::None,
+         .speed = OutputSpeed::VeryHigh,
+         .type = OutputType::PushPull,
+         .af = 7}>()
+};
+GpioPin g_rx{
+    *GPIOA,
+    gpio<
+        {.pin = 3,
+         .mode = PinMode::AlternateFunction,
+         .pull = PullMode::None,
+         .speed = OutputSpeed::VeryHigh,
+         .type = OutputType::PushPull,
+         .af = 7}>()
+};
+Uart<256, 256> g_console{
+    *USART2,
+    USART2_IRQn,
+    uart<
+        {.baudrate = 115200,
+         .dataBits = DataBits::Eight,
+         .stopBits = StopBits::One,
+         .parity = Parity::None}>()
+};
 }  // namespace
 
-extern "C" void USART2_IRQHandler() { g_console.irqHandler(); }
+extern "C" void USART2_IRQHandler() {
+  g_console.irqHandler();
+}
 
 extern "C" void __initialize_hardware() {
   driver::reg::set(RCC->AHB1ENR, RCC_AHB1ENR_GPIOAEN);
@@ -37,7 +65,10 @@ extern "C" void __initialize_hardware() {
 
 int main() {
   const char msg[] = "standalone ready\r\n";
-  (void) g_console.write(std::span<const uint8_t>{reinterpret_cast<const uint8_t *>(msg), sizeof(msg) - 1});
+  (void) g_console.write(std::span<const uint8_t>{
+      reinterpret_cast<const uint8_t *>(msg),
+      sizeof(msg) - 1
+  });
   for (;;) {
     __NOP();
   }

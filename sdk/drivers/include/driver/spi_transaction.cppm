@@ -43,15 +43,17 @@ class SpiDeviceTransaction {
 
 public:
   SpiDeviceTransaction(
-      SpiDriver &spi, GpioDriver &cs, SpiBusLock &lock, const SpiConfig &cfg
+      SpiDriver &spi,
+      GpioDriver &cs,
+      SpiBusLock &lock,
+      const SpiConfig &cfg
   )
       : _spi(spi), _cs(cs), _lock(lock), _cfg(cfg) {
     _cs.set();
   }
 
-  [[nodiscard]] Status transfer(
-      std::span<const uint8_t> tx, std::span<uint8_t> rx
-  ) {
+  [[nodiscard]] Status
+  transfer(std::span<const uint8_t> tx, std::span<uint8_t> rx) {
     if (!_lock.tryAcquire()) {
       return Status::Busy;
     }

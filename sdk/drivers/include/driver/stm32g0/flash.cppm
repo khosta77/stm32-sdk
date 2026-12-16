@@ -44,7 +44,9 @@ class InternalFlash {
 public:
   [[nodiscard]] Status read(uint32_t addr, std::span<uint8_t> data) const {
     const Status range = driver::flash_ops::validateRead(
-        addr, data.size(), driver::flash_ops::G0b1Geometry::BASE,
+        addr,
+        data.size(),
+        driver::flash_ops::G0b1Geometry::BASE,
         driver::flash_ops::G0b1Geometry::CAPACITY
     );
     if (range != Status::Ok) {
@@ -60,7 +62,9 @@ public:
 
   [[nodiscard]] Status write(uint32_t addr, std::span<const uint8_t> data) {
     const Status range = driver::flash_ops::validateWrite(
-        addr, data.size(), driver::flash_ops::G0b1Geometry::BASE,
+        addr,
+        data.size(),
+        driver::flash_ops::G0b1Geometry::BASE,
         driver::flash_ops::G0b1Geometry::CAPACITY,
         driver::flash_ops::G0b1Geometry::WRITE_GRANULARITY
     );
@@ -97,14 +101,19 @@ public:
   }
 
   [[nodiscard]] Status eraseSector(uint8_t sector) {
-    if (driver::flash_ops::validateSector(sector, static_cast<uint32_t>(sectorCount())) != Status::Ok) {
+    if (driver::flash_ops::validateSector(
+            sector,
+            static_cast<uint32_t>(sectorCount())
+        ) != Status::Ok) {
       return Status::InvalidArg;
     }
     const uint32_t addr = driver::flash_ops::G0b1Geometry::BASE +
                           static_cast<uint32_t>(sector) *
                               driver::flash_ops::G0b1Geometry::PAGE_SIZE;
     if (driver::flash_ops::validateErasePage(
-            addr, driver::flash_ops::G0b1Geometry::BASE, driver::flash_ops::G0b1Geometry::CAPACITY,
+            addr,
+            driver::flash_ops::G0b1Geometry::BASE,
+            driver::flash_ops::G0b1Geometry::CAPACITY,
             driver::flash_ops::G0b1Geometry::PAGE_SIZE
         ) != Status::Ok) {
       return Status::InvalidArg;
@@ -133,7 +142,8 @@ public:
   }
 
   [[nodiscard]] size_t sectorSize(uint8_t sector) const {
-    return sector < sectorCount() ? driver::flash_ops::G0b1Geometry::PAGE_SIZE : 0U;
+    return sector < sectorCount() ? driver::flash_ops::G0b1Geometry::PAGE_SIZE
+                                  : 0U;
   }
 
   [[nodiscard]] uint8_t sectorCount() const {

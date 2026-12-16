@@ -42,7 +42,8 @@ class I2c {
     return Status::Timeout;
   }
 
-  [[nodiscard]] Status sendAddress(uint8_t addr, bool read, uint32_t nbytes) const {
+  [[nodiscard]] Status sendAddress(uint8_t addr, bool read, uint32_t nbytes)
+      const {
     uint32_t cr2 = (static_cast<uint32_t>(addr) << 1U) & I2C_CR2_SADD_Msk;
     if (read) {
       cr2 |= I2C_CR2_RD_WRN;
@@ -59,8 +60,7 @@ class I2c {
   }
 
 public:
-  I2c(I2C_TypeDef &periph, const I2cConfig &cfg)
-      : _periph(periph), _cfg(cfg) {
+  I2c(I2C_TypeDef &periph, const I2cConfig &cfg) : _periph(periph), _cfg(cfg) {
     reg::clear(_periph.CR1, I2C_CR1_PE);
     reg::write(_periph.TIMINGR, timingFor(cfg.clockSpeed, cfg.fastMode));
     reg::set(_periph.CR1, I2C_CR1_PE);
@@ -92,9 +92,8 @@ public:
     return finish();
   }
 
-  [[nodiscard]] Status writeReg(
-      uint8_t addr, uint8_t regAddr, std::span<const uint8_t> data
-  ) {
+  [[nodiscard]] Status
+  writeReg(uint8_t addr, uint8_t regAddr, std::span<const uint8_t> data) {
     const uint32_t total = 1U + static_cast<uint32_t>(data.size());
     (void) sendAddress(addr, false, total);
     Status st = waitFlag(I2C_ISR_TXIS, getTimeoutLoops());
@@ -114,9 +113,8 @@ public:
     return finish();
   }
 
-  [[nodiscard]] Status readReg(
-      uint8_t addr, uint8_t regAddr, std::span<uint8_t> data
-  ) {
+  [[nodiscard]] Status
+  readReg(uint8_t addr, uint8_t regAddr, std::span<uint8_t> data) {
     Status st = write(addr, std::span<const uint8_t>(&regAddr, 1));
     if (st != Status::Ok) {
       return st;
