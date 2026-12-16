@@ -1,0 +1,15 @@
+[qemu]
+model = "netduinoplus2"
+machine = "netduinoplus2"
+serial_index = 1
+timeout_s = 12
+expect = [
+  "gcode proto ready",
+  "ok X=10 Y=20 G90",
+  "ok X=15 Y=15 G91",
+  "error bad-command",
+]
+reject = ["CRITICAL"]
+input = [
+  { delay_ms = 1500, text = "G90\nG1 X10 Y20\nG91\nG1 X5 Y-5\nM3\n" },
+]

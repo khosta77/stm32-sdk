@@ -182,3 +182,23 @@ merge в `master` репозитория `stmtool` (`poetry-dynamic-versioning` 
    `git clone` репозитория.
 
 Если кэш существует, `stmtool` вызывает `_checkout_version()` для нужной версии.
+
+## Сборка, выбор приложения, QEMU и MCP
+
+- `stmtool build [--project P] [--app A] [--config FILE] [--clean]` собирает
+  один проект/приложение в изолированном дереве и публикует
+  `out/.../firmware/` с `manifest.json`. Неоднозначный выбор приложения
+  завершается ошибкой до Docker.
+- `stmtool config [--project P] [--app A] [--config FILE] [--show]` правит
+  сохранённый `.config` выбранного приложения или печатает слои и источники.
+- `stmtool qemu [--project P] [--app A] [--model M] [--no-build]` собирает
+  QEMU ELF, публикует `out/.../qemu/<model>/` и запускает профиль проекта
+  (`qemu/<model>.toml`). Коды выхода: 0 успех, 1 провал теста, 2 таймаут,
+  3 инфраструктурная ошибка/профиль.
+- `stmtool flash [--project P] [--app A]` использует манифест прошивки (BIN,
+  адрес, проверка SHA-256); legacy `out/*.bin` сохранён.
+- `stmtool mcp serve [--root PATH] [--allow-write]` предоставляет list/describe/
+  validate/doctor/build/flash-plan/flash по JSON-RPC stdio; по умолчанию
+  read-only, прошивка требует `--allow-write` и `confirm=true`.
+- Версия SDK закрепляется по коммиту и снимку per-SHA; `STMSDK_PATH` имеет
+  приоритет и не изменяет локальный checkout.

@@ -1,0 +1,5 @@
+[template]
+name = "g0-sensors"
+description = "STM32G0B1CC TMP100 over I2C1 and W25Q32 over shared SPI2"
+category = "bare-metal"
+families = ["stm32g0"]

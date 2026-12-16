@@ -43,7 +43,12 @@
       ]
     },
     "stm32f7": {"supported": false, "core": "cortex-m7"},
-    "stm32g0": {"supported": false, "core": "cortex-m0plus"},
+    "stm32g0": {
+      "supported": true,
+      "core": "cortex-m0plus",
+      "series": ["G0B1"],
+      "chips": ["STM32G0B1CC"]
+    },
     "stm32g4": {"supported": false, "core": "cortex-m4f"},
     "stm32h5": {"supported": false, "core": "cortex-m33"},
     "stm32h7": {"supported": false, "core": "cortex-m7"},

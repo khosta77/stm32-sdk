@@ -167,10 +167,11 @@ struct MockUart {
     return n;
   }
   size_t read(std::span<uint8_t> out) {
-    size_t start = rxPos;
-    detail::drainInto(rx, rxLen, rxPos, out);
-    size_t served = rxPos - start;
-    return served < out.size() ? served : out.size();
+    size_t served = 0;
+    while (served < out.size() && rxPos < rxLen) {
+      out[served++] = rx[rxPos++];
+    }
+    return served;
   }
   size_t writeNonBlocking(std::span<const uint8_t> data) { return write(data); }
   size_t readNonBlocking(std::span<uint8_t> out) { return read(out); }

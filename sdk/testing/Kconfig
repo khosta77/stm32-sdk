@@ -9,4 +9,12 @@ config STM32_USE_TESTING
 	  are a source module the consumer adds to its own CXX_MODULES file
 	  set and are not gated here.
 
+config STM32_USE_HIL
+	bool "HIL test profile (SEGGER RTT up channel)"
+	default n
+	help
+	  Adds the RTT-compatible control block (testing/hil_rtt.hpp) and
+	  enables structured RTT/1 events for stand firmware. Off in normal
+	  builds; the control block symbol is _SEGGER_RTT.
+
 endmenu

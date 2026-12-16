@@ -1,0 +1,14 @@
+[project]
+name = "standalone-demo"
+board = "f4-discovery"
+default_app = "app"
+apps = ["app"]
+
+[target]
+chip = "STM32F407VG"
+
+[sdk]
+version = "develop"
+
+[flash]
+tool = "stlink"

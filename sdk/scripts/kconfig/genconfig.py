@@ -82,14 +82,49 @@ def _cross_checks(kconf: kconfiglib.Kconfig) -> list[str]:
     return errors
 
 
+def chip_fragment(chip: str) -> str:
+    """Render the generated Kconfig chip fragment for ``chip``."""
+    family = f"stm32{chip[5:7].lower()}"
+    cortex_m0 = ("stm32f0", "stm32g0", "stm32l0")
+    has_itm = "n" if family in cortex_m0 else "y"
+    return (
+        f"# Generated from STM32_CHIP={chip} -- do not edit.\n"
+        f"config STM32_FAMILY_{family.upper()}\n"
+        "\tdef_bool y\n"
+        "\n"
+        "config STM32_CHIP_NAME\n"
+        "\tstring\n"
+        f'\tdefault "{chip}"\n'
+        "\n"
+        "config STM32_CORE_HAS_ITM\n"
+        f"\tdef_bool {has_itm}\n"
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate config.cmake + stm32_autoconf.h from .config"
     )
-    parser.add_argument("--kconfig", required=True, help="Path to sdk/Kconfig")
-    parser.add_argument("--dotconfig", required=True, help="Project .config")
-    parser.add_argument("--out-dir", required=True, help="Output directory")
+    parser.add_argument("--kconfig", help="Path to sdk/Kconfig")
+    parser.add_argument("--dotconfig", help="Project .config")
+    parser.add_argument("--out-dir", help="Output directory")
+    parser.add_argument("--chip", help="Emit the chip fragment for CHIP and exit")
+    parser.add_argument("--write-chip-fragment", help="Write chip fragment to PATH")
     args = parser.parse_args()
+    if args.chip:
+        if not args.write_chip_fragment:
+            print("genconfig: --chip requires --write-chip-fragment", file=sys.stderr)
+            return 2
+        text = chip_fragment(args.chip)
+        if args.write_chip_fragment == "-":
+            print(text, end="")
+        else:
+            out = Path(args.write_chip_fragment)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(text)
+        return 0
+    if not (args.kconfig and args.dotconfig and args.out_dir):
+        parser.error("--kconfig, --dotconfig and --out-dir are required")
 
     kconfig_root = Path(args.kconfig).resolve()
     dotconfig = Path(args.dotconfig)

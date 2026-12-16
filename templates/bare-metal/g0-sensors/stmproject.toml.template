@@ -1,0 +1,8 @@
+[sdk]
+version = "develop"
+
+[target]
+chip = "@STM32_CHIP@"
+
+[flash]
+tool = "stlink"

@@ -212,3 +212,73 @@ jobs:
           name: qemu-unimplemented-devices
           path: qemu-unimp.log
           if-no-files-found: warn
+
+  hil-offline:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Load SDK image from cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.build
+          tags: stm32-sdk-build:ci
+          load: true
+          cache-from: type=gha
+
+      - name: Build F407 HIL ELF
+        run: |
+          docker run --rm -v "$PWD:/sdk-repo" -w /sdk-repo stm32-sdk-build:ci \
+            sh -c 'cmake -G Ninja -S tests/hil/firmware/f407-discovery -B tests/hil/firmware/f407-discovery/build -DSTM32_CHIP=STM32F407VG -DSTM32_SDK=/sdk-repo/sdk && cmake --build tests/hil/firmware/f407-discovery/build'
+
+      - name: Verify RTT control block is in RAM
+        run: |
+          arm-none-eabi-readelf -sW tests/hil/firmware/f407-discovery/build/f407_hil.elf | grep _SEGGER_RTT
+          arm-none-eabi-readelf -sW tests/hil/firmware/f407-discovery/build/f407_hil.elf | grep _SEGGER_RTT | grep -q ' 2000'
+
+      - name: HIL host tests and fixture runs
+        run: |
+          python3 -m unittest discover -s tests/hil
+          python3 tests/hil/runner.py --profile tests/hil/profiles/f4-discovery.toml \
+            --firmware tests/hil/firmware/f407-discovery/build/f407_hil.elf \
+            --fixture tests/hil/fixtures/rtt/success.log --build-id a1b2c3d4 \
+            --test-id hil-suite --artifacts hil-artifacts/success
+          python3 tests/hil/runner.py --profile tests/hil/profiles/f4-discovery.toml \
+            --firmware tests/hil/firmware/f407-discovery/build/f407_hil.elf \
+            --fixture tests/hil/fixtures/rtt/error.log --build-id a1b2c3d4 \
+            --artifacts hil-artifacts/error || test $? -eq 1
+
+  examples:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Load SDK image from cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.build
+          tags: stm32-sdk-build:ci
+          load: true
+          cache-from: type=gha
+      - name: Install stmtool
+        run: |
+          REF="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          pip install "git+https://github.com/khosta77/stmtool.git@${REF}" \
+            || pip install "git+https://github.com/khosta77/stmtool.git"
+      - name: Build G0 app and factory and F4 app
+        env:
+          STMSDK_PATH: ${{ github.workspace }}
+          STMTOOL_DOCKER_IMAGE: stm32-sdk-build:ci
+        run: |
+          cd examples/printer/src/projects/controller
+          stmtool build --app app
+          stmtool build --app factory
+          cd ../display
+          stmtool build --app app
+          ls ../../../out/controller/app/firmware ../../../out/controller/factory/firmware ../../../out/display/app/firmware

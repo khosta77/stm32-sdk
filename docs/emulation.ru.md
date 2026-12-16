@@ -103,3 +103,12 @@ SPI, передач DMA или стирания флэш здесь не уви�
 QEMU нет модели, а для тех, что есть, модель приближённая. Утверждение «драйвер
 работает на кристалле» по-прежнему означает: прошито на плату и проверено
 глазами.
+
+## QEMU-профили проектов
+
+Профиль проекта лежит в `qemu/<model>.toml` (`[qemu] model, machine,
+serial_index, timeout_s, expect, reject, input=[{delay_ms,text}]`).
+`sdk/scripts/qemu/run_smoke.py --elf <elf> --profile <profile> --result-json
+<path>` возвращает структурированный результат `pass|fail|timeout|infra_error`;
+пример G-code и F4 smoke — в `examples/printer`. Покрытие и ограничения G0 —
+в [g0-emulation.ru.md](g0-emulation.ru.md).

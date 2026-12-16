@@ -1,0 +1,23 @@
+[profile]
+name = "g0-board"
+board = "stm32g0-dev-board"
+revision = "rev-1"
+target = "STM32G0B1CC"
+probe = "openocd"
+probe_serial = "000000000000000000000000"
+swd_speed_khz = 1000
+
+[uarts.console]
+device = "/dev/cu.usbserial-A50285BI"
+baud = 115200
+role = "console"
+fixture = "FT232RL J301"
+
+[timeouts]
+flash_s = 30
+rtt_capture_s = 10
+test_s = 60
+
+[fixture]
+required = ["SWD JP801", "USB J301 FT232RL"]
+notes = "USART1 PA9/PA10 via FT232RL; host echo loopback, no TX-RX jumper"

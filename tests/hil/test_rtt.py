@@ -1,0 +1,90 @@
+"""Host tests for the RTT parser and report generation."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import rtt
+
+
+class RttParserTests(unittest.TestCase):
+    def test_partial_line_is_buffered(self) -> None:
+        parser = rtt.RttStreamParser()
+        self.assertEqual(parser.feed(b"RTT/1 BUILD a1 TEST t1 SEQ 1 STA"), [])
+        events = parser.feed(b"RT\n")
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].kind, "START")
+        self.assertTrue(all(parser.events))
+
+    def test_fixture_success(self) -> None:
+        fixtures = Path(__file__).parent / "fixtures" / "rtt"
+        result = rtt.evaluate_text(
+            (fixtures / "success.log").read_text(), expected_build="a1b2c3d4"
+        )
+        self.assertEqual(result.status, "pass")
+        self.assertEqual(len(result.checks), 2)
+        self.assertIn("boot: hil firmware starting", result.firmware_log)
+
+    def test_fixture_error_and_timeout(self) -> None:
+        fixtures = Path(__file__).parent / "fixtures" / "rtt"
+        error = rtt.evaluate_text((fixtures / "error.log").read_text())
+        self.assertEqual(error.status, "fail")
+        timeout = rtt.evaluate_text((fixtures / "timeout.log").read_text(), timed_out=True)
+        self.assertEqual(timeout.status, "timeout")
+        incomplete = rtt.evaluate_text((fixtures / "timeout.log").read_text())
+        self.assertEqual(incomplete.status, "error")
+
+    def test_empty_log_is_not_success(self) -> None:
+        result = rtt.evaluate_text("   \n")
+        self.assertEqual(result.status, "error")
+
+    def test_foreign_build_id_and_test_conflict(self) -> None:
+        log = (
+            "RTT/1 BUILD old123 TEST t1 SEQ 1 START\n"
+            "RTT/1 BUILD old123 TEST t1 SEQ 2 RESULT PASS c1\n"
+            "RTT/1 BUILD old123 TEST t1 SEQ 3 END PASS\n"
+        )
+        stale = rtt.evaluate_text(log, expected_build="new456")
+        self.assertEqual(stale.status, "error")
+        self.assertIn("stale/foreign", stale.reason)
+        conflict = rtt.evaluate_text(
+            "RTT/1 BUILD b1 TEST t1 SEQ 1 START\n"
+            "RTT/1 BUILD b1 TEST t2 SEQ 2 RESULT PASS c1\n"
+            "RTT/1 BUILD b1 TEST t2 SEQ 3 END PASS\n"
+        )
+        self.assertEqual(conflict.status, "error")
+        self.assertIn("conflicting test IDs", conflict.reason)
+
+    def test_abrupt_truncation_and_malformed_line(self) -> None:
+        truncated = rtt.evaluate_text(
+            "RTT/1 BUILD b1 TEST t1 SEQ 1 START\nRTT/1 BUILD b1 TEST t1 SEQ 2 RESU"
+        )
+        self.assertEqual(truncated.status, "error")
+        malformed = rtt.evaluate_text(
+            "RTT/1 BUILD b1 TEST t1 SEQ 1 START\nRTT/1 GARBAGE\n"
+            "RTT/1 BUILD b1 TEST t1 SEQ 2 RESULT PASS c1\n"
+            "RTT/1 BUILD b1 TEST t1 SEQ 3 END PASS\n"
+        )
+        self.assertEqual(malformed.status, "error")
+
+    def test_reports_json_and_junit_match(self) -> None:
+        log = "RTT/1 BUILD b1 TEST t1 SEQ 1 START\nRTT/1 BUILD b1 TEST t1 SEQ 2 RESULT FAIL c1\nRTT/1 BUILD b1 TEST t1 SEQ 3 END FAIL\n"
+        result = rtt.evaluate_text(log)
+        with tempfile.TemporaryDirectory() as tmp:
+            art = Path(tmp)
+            result_path, junit_path = rtt.write_reports(result, art, log.encode())
+            payload = json.loads(result_path.read_text())
+            self.assertEqual(payload["status"], "fail")
+            tree = ET.parse(junit_path)
+            suite = tree.getroot()
+            self.assertEqual(suite.attrib["failures"], "1")
+            self.assertTrue((art / "rtt.log").is_file())
+            self.assertTrue((art / "firmware.log").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

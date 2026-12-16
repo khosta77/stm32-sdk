@@ -1,0 +1,5 @@
+[template]
+name = "g0-network"
+description = "STM32G0B1CC W5500 smoke over shared SPI2"
+category = "bare-metal"
+families = ["stm32g0"]

@@ -18,14 +18,24 @@ extern uint32_t SystemCoreClock;
 #endif
 
 #define configLIBRARY_LOWEST_INTERRUPT_PRIORITY ((1U << configPRIO_BITS) - 1)
+#if configPRIO_BITS < 3
+#define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY \
+  configLIBRARY_LOWEST_INTERRUPT_PRIORITY
+#else
 #define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY 5
+#endif
 #define configKERNEL_INTERRUPT_PRIORITY \
   (configLIBRARY_LOWEST_INTERRUPT_PRIORITY << (8 - configPRIO_BITS))
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY \
   (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY << (8 - configPRIO_BITS))
 
+#define configENABLE_MPU 0
 #define configUSE_PREEMPTION 1
+#if defined(__ARM_ARCH_6M__)
+#define configUSE_PORT_OPTIMISED_TASK_SELECTION 0
+#else
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION 1
+#endif
 #define configUSE_TICKLESS_IDLE 0
 #define configCPU_CLOCK_HZ (SystemCoreClock)
 #define configTICK_RATE_HZ ((TickType_t) CONFIG_FREERTOS_TICK_RATE_HZ)

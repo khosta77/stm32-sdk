@@ -5,8 +5,39 @@ config STM32_USE_SENSORS
 	default n
 	depends on STM32_USE_DRIVERS
 	help
-	  Sensor concepts (IImu/IDisplay/IExternalFlash) and implementations
-	  (MPU6050, SSD1306, W25Q32) as templates over the driver bus
-	  concepts. Requires the driver library.
+	  Sensor concepts (IImu/IDisplay/IExternalFlash) and individually
+	  selectable device drivers as templates over the driver bus concepts.
+	  Requires the driver library. Legacy projects that set only this symbol
+	  keep every sensor enabled through the defaults below.
+
+if STM32_USE_SENSORS
+
+config STM32_USE_SENSOR_MPU6050
+	bool "MPU6050 IMU"
+	default y
+	help
+	  Internal accelerometer/gyroscope driver (sensor.mpu6050).
+
+config STM32_USE_SENSOR_SSD1306
+	bool "SSD1306 display"
+	default y
+	help
+	  OLED display driver (sensor.ssd1306).
+
+config STM32_USE_SENSOR_W25Q32
+	bool "W25Q32 external flash"
+	default y
+	help
+	  NOR flash driver over SPI (sensor.w25q32).
+
+config STM32_USE_SENSOR_TMP100
+	bool "TMP100 temperature sensor"
+	default n
+	help
+	  Temperature sensor over I2C (sensor.tmp100). 12-bit, 7-bit address
+	  from the device config (0x4E top sensor, 0x4A bottom sensor on the G0
+	  dev board).
+
+endif
 
 endmenu

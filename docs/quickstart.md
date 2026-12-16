@@ -136,3 +136,39 @@ stmtool sdk list-versions                # see what's available
 - Read the [stmtool reference](stmtool.md) for every command.
 - Browse [drivers](modules/drivers.md) and [sensors](modules/sensors.md) APIs.
 - Check [upgrade notes](migration.md) before bumping the SDK version.
+
+## Project groups, apps and QEMU (v0.3 model)
+
+The first-version manifest format is specified in [project-model.md](project-model.md).
+A standalone project has `stmproject.toml`, `app/<name>/`, `board/` and
+optional `qemu/`/`boot/`. A group adds `stmgroup.toml` and projects under
+`src/projects/<name>/`, with shared `src/managers/`, `src/sensors/`,
+`src/algorithms/`.
+
+```bash
+# standalone project (legacy single-target path still works)
+stmtool project create demo --chip STM32F407VG --template blink
+cd demo && stmtool build
+
+# group example: two G0 apps and an F4 app with one shared UART protocol
+cd examples/printer/src/projects/controller
+STMSDK_PATH=/path/to/stm32-sdk stmtool build --app app
+STMSDK_PATH=/path/to/stm32-sdk stmtool build --app factory
+stmtool config --app factory --show
+
+cd ../display
+STMSDK_PATH=/path/to/stm32-sdk stmtool qemu            # QEMU G-code over UART
+STMSDK_PATH=/path/to/stm32-sdk stmtool build --app app  # coexistence with out/.../firmware
+```
+
+Outputs: hardware in `out/<app>/firmware/` (or
+`out/<project>/<app>/firmware/` in a group), QEMU in
+`out/<app>/qemu/<model>/` (or `out/<project>/<app>/qemu/<model>/`), shared
+boot in `out/boot/` or `out/<project>/boot/`. Each successful set has a
+`manifest.json`; `stmtool flash --app <name>` resolves BIN and address from
+it and rejects QEMU artifacts.
+
+Offline HIL checks: `python3 -m unittest discover -s tests/hil`; fixture run
+through `tests/hil/runner.py` (see `tests/hil/README.md`). Local MCP:
+`stmtool mcp serve --root .` (read-only by default, `--allow-write` for
+build/flash; stdout is protocol-only).

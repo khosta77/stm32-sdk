@@ -1,0 +1,7 @@
+[group]
+name = "printer"
+default_project = "controller"
+projects = ["controller", "display"]
+
+[sdk]
+version = "develop"

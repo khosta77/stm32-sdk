@@ -1,32 +1,48 @@
 #!/usr/bin/env python3
-"""Run a firmware image under QEMU and assert it reached the expected state.
+"""Run a firmware image under QEMU against a profile and assert serial output.
 
-The runtime smoke gate from #95. Host unit tests cover the CMSIS-free modules
-and -Werror covers compilation, but neither catches "links fine, hangs on the
-board": a broken vector table, a stack that never starts, a work queue that
-deadlocks. QEMU catches exactly that class.
+Profile format (``qemu/<model>.toml``)::
 
-Scope is deliberately narrow. QEMU's netduinoplus2 machine implements USART,
-SPI, EXTI, timers, ADC and RCC, but *not* GPIO, I2C, DMA, CRC or the flash
-controller, so this is a gate on the runtime and the concurrency layer -- not
-a substitute for hardware. See docs/emulation.md.
+    [qemu]
+    model = "netduinoplus2"
+    machine = "netduinoplus2"
+    serial_index = 1
+    timeout_s = 20
+    expect = ["signal-bus-demo bootstrap"]
+    reject = ["CRITICAL"]
+    input = [{ delay_ms = 1000, text = "G90\n" }]
 
-Usage:
-    run_smoke.py --elf out/app.elf --expect "all components started"
+Exit codes: 0 pass, 1 expectation failure, 2 profile/infrastructure error,
+3 timeout with no output. ``--result-json`` writes a structured result.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
+from typing import Any
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - Python < 3.11
+    import tomli as tomllib  # type: ignore[no-redef]
 
 DEFAULT_MACHINE = "netduinoplus2"
-# stm32f405_soc wires serial_hd(i) to USART1, USART2, USART3, UART4, ...
-# The SDK templates log on USART2, which is index 1.
 DEFAULT_SERIAL_INDEX = 1
+
+
+def load_profile(path: Path) -> dict[str, Any]:
+    data = tomllib.loads(path.read_text())
+    qemu = data.get("qemu")
+    if not isinstance(qemu, dict):
+        raise ValueError(f"{path}: missing [qemu] table")
+    return qemu
 
 
 def build_command(
@@ -35,117 +51,157 @@ def build_command(
     serial_index: int,
     trace_log: Path | None,
 ) -> list[str]:
-    # -display none rather than -nographic: -nographic implicitly multiplexes
-    # the monitor onto the first serial port, which both collides with an
-    # explicit -serial stdio and prints a monitor banner into the output we
-    # are about to grep.
     cmd = ["qemu-system-arm", "-M", machine, "-display", "none", "-monitor", "none"]
-    # Every serial slot before the one we care about is discarded, so the
-    # interesting UART lands on stdout.
     for _ in range(serial_index):
         cmd += ["-serial", "null"]
     cmd += ["-serial", "stdio"]
     if trace_log is not None:
-        # -D keeps the unimplemented-device log out of stdout, so the serial
-        # stream stays clean. That log is the machine-readable answer to
-        # "which peripherals does the image actually touch".
         cmd += ["-d", "guest_errors,unimp", "-D", str(trace_log)]
     cmd += ["-kernel", str(elf)]
     return cmd
 
 
-def run(cmd: list[str], timeout: int) -> str:
-    """Run QEMU and return whatever it printed before the timeout.
+def _feed_inputs(stream: Any, inputs: list[dict[str, Any]]) -> None:
+    start = time.monotonic()
+    for item in inputs:
+        delay = float(item.get("delay_ms", 0)) / 1000.0
+        remaining = delay - (time.monotonic() - start)
+        if remaining > 0:
+            time.sleep(remaining)
+        text = str(item.get("text", ""))
+        try:
+            stream.write(text)
+            stream.flush()
+        except (BrokenPipeError, OSError):
+            break
+    try:
+        stream.close()
+    except OSError:
+        pass
 
-    The firmware never exits on its own -- it is a super-loop -- so the
-    timeout is the normal path, not a failure.
-    """
-    with subprocess.Popen(
+
+def run(cmd: list[str], timeout: int, inputs: list[dict[str, Any]] | None = None) -> str:
+    """Run QEMU with optional timed UART input and return serial output."""
+    proc = subprocess.Popen(
         cmd,
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-    ) as proc:
-        try:
-            output, _ = proc.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            output, _ = proc.communicate()
-    return output or ""
+    )
+    chunks: list[str] = []
+
+    def reader() -> None:
+        assert proc.stdout is not None
+        while True:
+            chunk = proc.stdout.read(256)
+            if not chunk:
+                break
+            chunks.append(chunk)
+
+    read_thread = threading.Thread(target=reader, daemon=True)
+    read_thread.start()
+    if inputs and proc.stdin is not None:
+        _feed_inputs(proc.stdin, inputs)
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+    read_thread.join(timeout=2)
+    return "".join(chunks)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--elf", type=Path, required=True)
-    parser.add_argument("--machine", default=DEFAULT_MACHINE)
-    parser.add_argument("--serial-index", type=int, default=DEFAULT_SERIAL_INDEX)
-    parser.add_argument(
-        "--timeout",
-        type=int,
-        default=20,
-        help="seconds to let the image run before reading its output",
-    )
-    parser.add_argument(
-        "--expect",
-        action="append",
-        default=[],
-        metavar="TEXT",
-        help="substring that must appear in the serial output (repeatable)",
-    )
-    parser.add_argument(
-        "--reject",
-        action="append",
-        default=[],
-        metavar="TEXT",
-        help="substring that must NOT appear (repeatable)",
-    )
-    parser.add_argument(
-        "--trace-log",
-        type=Path,
-        default=None,
-        help="write QEMU's guest_errors/unimp log here",
-    )
+    parser.add_argument("--profile", type=Path, default=None)
+    parser.add_argument("--machine", default=None)
+    parser.add_argument("--serial-index", type=int, default=None)
+    parser.add_argument("--timeout", type=int, default=None)
+    parser.add_argument("--expect", action="append", default=None)
+    parser.add_argument("--reject", action="append", default=None)
+    parser.add_argument("--trace-log", type=Path, default=None)
+    parser.add_argument("--result-json", type=Path, default=None)
     args = parser.parse_args()
 
-    if shutil.which("qemu-system-arm") is None:
-        print("qemu-system-arm not found in PATH", file=sys.stderr)
-        return 2
-    if not args.elf.is_file():
-        print(f"no such image: {args.elf}", file=sys.stderr)
+    profile: dict[str, Any] = {}
+    try:
+        if args.profile is not None:
+            profile = load_profile(args.profile)
+    except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+        print(f"qemu profile error: {exc}", file=sys.stderr)
         return 2
 
-    cmd = build_command(
-        args.elf, args.machine, args.serial_index, args.trace_log
+    model = str(profile.get("model", profile.get("name", DEFAULT_MACHINE)))
+    machine = args.machine or str(profile.get("machine", model))
+    serial_index = (
+        args.serial_index
+        if args.serial_index is not None
+        else int(profile.get("serial_index", DEFAULT_SERIAL_INDEX))
     )
+    timeout = (
+        args.timeout
+        if args.timeout is not None
+        else int(profile.get("timeout_s", 20))
+    )
+    expect = args.expect if args.expect is not None else list(profile.get("expect", []))
+    reject = args.reject if args.reject is not None else list(profile.get("reject", []))
+    inputs = list(profile.get("input", []))
+
+    def finish(status: str, code: int, failures: list[str], output: str) -> int:
+        payload = {
+            "status": status,
+            "model": model,
+            "machine": machine,
+            "serial_index": serial_index,
+            "timeout_s": timeout,
+            "elf": str(args.elf),
+            "platform": "qemu",
+            "failures": failures,
+        }
+        if args.result_json is not None:
+            args.result_json.parent.mkdir(parents=True, exist_ok=True)
+            args.result_json.write_text(json.dumps(payload, indent=2) + "\n")
+        if status != "pass":
+            print(f"\nSMOKE {status.upper()}:", file=sys.stderr)
+            for line in failures:
+                print(f"  {line}", file=sys.stderr)
+        else:
+            print("\nSMOKE OK")
+        return code
+
+    if shutil.which("qemu-system-arm") is None:
+        return finish("infra_error", 2, ["qemu-system-arm not found in PATH"], "")
+    if not args.elf.is_file():
+        return finish("infra_error", 2, [f"no such image: {args.elf}"], "")
+
+    cmd = build_command(args.elf, machine, serial_index, args.trace_log)
+    print(f"# profile: {model} machine: {machine}", flush=True)
     print("$ " + " ".join(cmd), flush=True)
-    output = run(cmd, args.timeout)
+    output = run(cmd, timeout, inputs)
 
     print("--- serial output ---")
     print(output, end="" if output.endswith("\n") else "\n")
     print("--- end of serial output ---")
 
     failures: list[str] = []
-    for needle in args.expect:
+    for needle in expect:
         if needle not in output:
             failures.append(f"expected but missing: {needle!r}")
-    for needle in args.reject:
+    for needle in reject:
         if needle in output:
             failures.append(f"present but forbidden: {needle!r}")
 
     if not output.strip():
         failures.append(
             "the image produced no serial output at all "
-            f"(wrong --serial-index for this machine? currently {args.serial_index})"
+            f"(wrong --serial-index for this machine? currently {serial_index})"
         )
-
+        return finish("timeout", 3, failures, output)
     if failures:
-        print("\nSMOKE FAILED:", file=sys.stderr)
-        for line in failures:
-            print(f"  {line}", file=sys.stderr)
-        return 1
-
-    print("\nSMOKE OK")
-    return 0
+        return finish("fail", 1, failures, output)
+    return finish("pass", 0, failures, output)
 
 
 if __name__ == "__main__":

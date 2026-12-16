@@ -1,0 +1,11 @@
+[app]
+name = "factory"
+description = "Factory diagnostics"
+
+[app.depends]
+algorithms = ["gcode"]
+managers = ["telemetry"]
+
+[app.config]
+base = "config/base.config"
+fragment = "config/factory.config"

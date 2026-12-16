@@ -1,6 +1,6 @@
 # Chips overview
 
-The SDK currently targets the STM32F4 family. Chip selection happens at
+The SDK currently targets the STM32F4 family (full matrix) and the STM32G0 family (bring-up variant STM32G0B1CC). Chip selection happens at
 configure time via `-DSTM32_CHIP=<name>` (set automatically by `stmtool` from
 `stmproject.toml`).
 
@@ -14,6 +14,7 @@ configure time via `-DSTM32_CHIP=<name>` (set automatically by `stmtool` from
 | STM32F429 | 192K | 64K | 512-2048K | STM32F429ZI |
 | STM32F439 | 192K | 64K | 512-2048K | STM32F439ZI |
 | STM32F446 | 128K | — | 256-512K | STM32F446RE |
+| STM32G0B1 | 144K | — | 256K | STM32G0B1CC |
 
 The chip-name convention is `STM32F4xxYZ` where:
 
@@ -65,7 +66,7 @@ Currently supported: stm32f4
    `sdk/cmake/kconfig.cmake` so `STM32_CORE_HAS_ITM` comes out `n` and the ITM
    log backend is hidden rather than failing to compile.
 
-See [STM32F4](stm32f4.md) for a concrete implementation reference.
+See [STM32F4](stm32f4.md) and [STM32G0](stm32g0.md) for concrete implementation references.
 
 ## Datasheets
 

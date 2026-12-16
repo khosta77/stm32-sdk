@@ -134,3 +134,39 @@ stmtool sdk list-versions                # доступные теги
 - Прочитать [справочник по stmtool](stmtool.md) — все команды.
 - Посмотреть API [драйверов](modules/drivers.md) и [сенсоров](modules/sensors.md).
 - Перед апгрейдом SDK — [заметки по апгрейду](migration.md).
+
+## Группы проектов, приложения и QEMU (модель v0.3)
+
+Формат манифестов v1 описан в [project-model.ru.md](project-model.ru.md).
+Самостоятельный проект содержит `stmproject.toml`, `app/<имя>/`, `board/` и
+опциональные `qemu/`/`boot/`. Группа добавляет `stmgroup.toml` и проекты в
+`src/projects/<имя>/`, общие библиотеки — в `src/managers/`, `src/sensors/`,
+`src/algorithms/`.
+
+```bash
+# самостоятельный проект (legacy одноцелевой путь сохранён)
+stmtool project create demo --chip STM32F407VG --template blink
+cd demo && stmtool build
+
+# группа: два G0-приложения и F4-приложение с общей библиотекой UART-протокола
+cd examples/printer/src/projects/controller
+STMSDK_PATH=/path/to/stm32-sdk stmtool build --app app
+STMSDK_PATH=/path/to/stm32-sdk stmtool build --app factory
+stmtool config --app factory --show
+
+cd ../display
+STMSDK_PATH=/path/to/stm32-sdk stmtool qemu            # G-code через UART в QEMU
+STMSDK_PATH=/path/to/stm32-sdk stmtool build --app app  # сосуществует с out/.../firmware
+```
+
+Выходы: аппаратная прошивка в `out/<app>/firmware/` (или
+`out/<project>/<app>/firmware/` в группе), QEMU в
+`out/<app>/qemu/<model>/` (или `out/<project>/<app>/qemu/<model>/`), общий
+загрузчик в `out/boot/` или `out/<project>/boot/`. У каждого успешного
+комплекта есть `manifest.json`; `stmtool flash --app <имя>` берёт BIN и адрес
+из манифеста и отклоняет QEMU-артефакты.
+
+Офлайн-проверки HIL: `python3 -m unittest discover -s tests/hil`; fixture-прогон
+через `tests/hil/runner.py` (см. `tests/hil/README.md`). Локальный MCP:
+`stmtool mcp serve --root .` (по умолчанию read-only, `--allow-write` для
+build/flash; stdout только протокол).

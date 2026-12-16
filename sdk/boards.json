@@ -1,0 +1,25 @@
+{
+  "format": "stm32-sdk-boards-v1",
+  "boards": {
+    "f4-discovery": {
+      "name": "STM32F4-Discovery",
+      "chip": "STM32F407VG",
+      "family": "stm32f4",
+      "revision": "rev-C",
+      "build": "verified",
+      "emulation": "verified",
+      "hardware": "verified",
+      "source": "https://www.st.com/en/evaluation-tools/stm32f4discovery.html"
+    },
+    "stm32g0-dev-board": {
+      "name": "STM32G0 custom dev board",
+      "chip": "STM32G0B1CC",
+      "family": "stm32g0",
+      "revision": "rev-1",
+      "build": "verified",
+      "emulation": "unsupported",
+      "hardware": "pending",
+      "source": "stm32g0-dev-board/docs/stm32-sdk.md"
+    }
+  }
+}

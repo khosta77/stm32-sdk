@@ -103,3 +103,12 @@ SPI framing, DMA transfers or flash erase behaviour cannot be observed here at
 all — for those blocks QEMU has no model, and for the ones it does have, the
 model is an approximation. Anything claiming a driver works on silicon still
 means: flashed to a board and watched.
+
+## Project QEMU profiles
+
+A project profile lives at `qemu/<model>.toml` (`[qemu] model, machine,
+serial_index, timeout_s, expect, reject, input=[{delay_ms,text}]`).
+`sdk/scripts/qemu/run_smoke.py --elf <elf> --profile <profile> --result-json
+<path>` returns structured `pass|fail|timeout|infra_error` results; the
+example group G-code scenario and F4 smoke are in `examples/printer`.
+G0 coverage/limitations are recorded in [g0-emulation.md](g0-emulation.md).

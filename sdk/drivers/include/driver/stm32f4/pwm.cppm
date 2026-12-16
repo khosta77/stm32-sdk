@@ -1,0 +1,86 @@
+module;
+#include <cstdint>
+#include "cmsis/stm32f4xx.h"
+export module driver.stm32f4.pwm;
+
+import driver.types;
+import driver.pwm;
+import driver.reg;
+import driver.stm32f4.clock;
+
+export namespace driver {
+namespace stm32f4 {
+
+class Pwm {
+  TIM_TypeDef &_tim;
+  uint8_t _channel;
+  PwmConfig _cfg{0, 0};
+  uint32_t _kernelHz{84000000U};
+
+  [[nodiscard]] static uint32_t timerClock() { return 84000000U; }
+
+  [[nodiscard]] static volatile uint32_t &ccr(TIM_TypeDef &tim, uint8_t ch) {
+    if (ch == 1) return tim.CCR1;
+    if (ch == 2) return tim.CCR2;
+    if (ch == 3) return tim.CCR3;
+    return tim.CCR4;
+  }
+
+  void outputEnable() {
+    if (_channel == 1) {
+      reg::set(_tim.CCER, TIM_CCER_CC1E);
+      reg::modify(_tim.CCMR1, TIM_CCMR1_OC1M, TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_2);
+    } else if (_channel == 2) {
+      reg::set(_tim.CCER, TIM_CCER_CC2E);
+      reg::modify(_tim.CCMR1, TIM_CCMR1_OC2M, TIM_CCMR1_OC2M_1 | TIM_CCMR1_OC2M_2);
+    } else if (_channel == 3) {
+      reg::set(_tim.CCER, TIM_CCER_CC3E);
+      reg::modify(_tim.CCMR2, TIM_CCMR2_OC3M, TIM_CCMR2_OC3M_1 | TIM_CCMR2_OC3M_2);
+    } else {
+      reg::set(_tim.CCER, TIM_CCER_CC4E);
+      reg::modify(_tim.CCMR2, TIM_CCMR2_OC4M, TIM_CCMR2_OC4M_1 | TIM_CCMR2_OC4M_2);
+    }
+  }
+
+public:
+  Pwm(TIM_TypeDef &tim, uint8_t channel, const PwmConfig &cfg)
+      : _tim(tim), _channel(channel), _kernelHz(timerClock()) {
+    (void) configure(cfg);
+  }
+
+  [[nodiscard]] Status configure(const PwmConfig &cfg) {
+    if (cfg.frequencyHz == 0 || cfg.dutyPercent > 100 || _channel < 1 || _channel > 4) {
+      return Status::InvalidArg;
+    }
+    _cfg = cfg;
+    reg::clear(_tim.CR1, TIM_CR1_CEN);
+    const uint32_t ticks = _kernelHz / cfg.frequencyHz;
+    const uint32_t psc = ticks > 65536U ? (ticks / 65536U) : 1U;
+    const uint32_t arr = (ticks / psc) - 1U;
+    reg::write(_tim.PSC, psc - 1U);
+    reg::write(_tim.ARR, arr == 0 ? 1U : arr);
+    outputEnable();
+    return setDuty(cfg.dutyPercent);
+  }
+
+  [[nodiscard]] Status setDuty(uint8_t duty) {
+    if (duty > 100) {
+      return Status::InvalidArg;
+    }
+    const uint32_t arr = reg::get(_tim.ARR);
+    reg::write(ccr(_tim, _channel), (arr + 1U) * duty / 100U);
+    return Status::Ok;
+  }
+
+  [[nodiscard]] Status start() {
+    reg::set(_tim.CR1, TIM_CR1_CEN);
+    return Status::Ok;
+  }
+
+  void stop() { reg::clear(_tim.CR1, TIM_CR1_CEN); }
+};
+
+static_assert(IPwm<Pwm>, "Pwm must model driver::IPwm");
+
+}  // namespace stm32f4
+}  // namespace driver

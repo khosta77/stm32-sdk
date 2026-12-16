@@ -1,7 +1,9 @@
 module;
 #include <cstddef>
 #include <cstdint>
+#ifndef STM32_HOST_TESTS
 #include "cmsis_device.h"
+#endif
 #include "util/thread_safety.hpp"
 export module system.work_queue;
 
@@ -29,13 +31,21 @@ struct CAPABILITY("primask") CriticalSectionToken {};
 export inline CriticalSectionToken g_criticalSection;
 
 export [[nodiscard]] uint32_t enterCritical() ACQUIRE(g_criticalSection) {
+#ifdef STM32_HOST_TESTS
+  return 0U;
+#else
   const uint32_t primask = __get_PRIMASK();
   __disable_irq();
   return primask;
+#endif
 }
 
 export void leaveCritical(uint32_t primask) RELEASE(g_criticalSection) {
+#ifdef STM32_HOST_TESTS
+  (void) primask;
+#else
   __set_PRIMASK(primask);
+#endif
 }
 
 }  // namespace system::detail

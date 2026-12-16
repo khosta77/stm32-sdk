@@ -184,3 +184,22 @@ When any command needs the SDK root, `stmtool` looks in this order:
 
 If the cache exists, `stmtool` calls `_checkout_version()` for whichever
 version is requested.
+
+## Build, app selection, QEMU and MCP (new)
+
+- `stmtool build [--project P] [--app A] [--config FILE] [--clean]` builds one
+  project/app in an isolated tree and publishes `out/.../firmware/` with
+  `manifest.json`. Ambiguous app selection fails before Docker starts.
+- `stmtool config [--project P] [--app A] [--config FILE] [--show]` edits the
+  selected app's saved `.config` or prints the merged layers and their sources.
+- `stmtool qemu [--project P] [--app A] [--model M] [--no-build]` builds the
+  QEMU ELF, publishes `out/.../qemu/<model>/` and runs the project profile
+  (`qemu/<model>.toml`). Exit codes: 0 pass, 1 test failure, 2 timeout,
+  3 infrastructure/profile error.
+- `stmtool flash [--project P] [--app A]` uses the firmware manifest (BIN,
+  address, SHA-256 check); legacy `out/*.bin` is still supported.
+- `stmtool mcp serve [--root PATH] [--allow-write]` exposes list/describe/
+  validate/doctor/build/flash-plan/flash over JSON-RPC stdio; read-only by
+  default, flash requires `--allow-write` and `confirm=true`.
+- SDK refs are pinned to a commit and a per-SHA snapshot; `STMSDK_PATH` takes
+  priority and never modifies the local checkout.

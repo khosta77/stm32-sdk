@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.28)
+set(STM32_SDK "${CMAKE_CURRENT_SOURCE_DIR}/../../../../sdk" CACHE PATH "Path to STM32 SDK")
+if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_TOOLCHAIN_FILE ${STM32_SDK}/cmake/stm32_toolchain.cmake CACHE FILEPATH "Toolchain file")
+endif()
+project(g0_hil LANGUAGES C CXX)
+include(${STM32_SDK}/cmake/stm32_sdk.cmake)
+set(HIL_BUILD_ID "g0hil001" CACHE STRING "Build id emitted in RTT events")
+add_executable(g0_hil.elf src/main.cpp)
+target_compile_definitions(g0_hil.elf PRIVATE HIL_BUILD_ID="${HIL_BUILD_ID}")
+target_link_libraries(g0_hil.elf PRIVATE
+    stm32_core stm32_hal stm32_drivers stm32_testing stm32_hil stm32_link)
+target_link_options(g0_hil.elf PRIVATE -Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/g0_hil.map)
+add_custom_command(TARGET g0_hil.elf POST_BUILD
+    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:g0_hil.elf> ${CMAKE_CURRENT_BINARY_DIR}/g0_hil.bin)
