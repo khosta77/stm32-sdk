@@ -240,7 +240,7 @@ jobs:
           docker run --rm -v "$PWD:/sdk-repo" -w /sdk-repo stm32-sdk-build:ci \
             sh -c "arm-none-eabi-readelf -sW tests/hil/firmware/f407-discovery/build/f407_hil.elf | grep _SEGGER_RTT"
           docker run --rm -v "$PWD:/sdk-repo" -w /sdk-repo stm32-sdk-build:ci \
-            sh -c "arm-none-eabi-readelf -sW tests/hil/firmware/f407-discovery/build/f407_hil.elf | grep _SEGGER_RTT | grep -q ' 2000''
+            sh -c "arm-none-eabi-readelf -sW tests/hil/firmware/f407-discovery/build/f407_hil.elf | grep _SEGGER_RTT | grep -q ' 2000'"
 
       - name: HIL host tests and fixture runs
         run: |
