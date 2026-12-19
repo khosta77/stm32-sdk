@@ -24,15 +24,39 @@ struct ClockVerdict {
   const char *reason;
 };
 
+inline bool sourceContains(const char *source, const char *needle) {
+  if (source == nullptr || needle == nullptr) {
+    return false;
+  }
+  for (size_t i = 0; source[i] != '\0'; ++i) {
+    size_t j = 0;
+    while (needle[j] != '\0' && source[i + j] == needle[j]) {
+      ++j;
+    }
+    if (needle[j] == '\0') {
+      return true;
+    }
+  }
+  return false;
+}
+
 // calculated_hz is the SDK/register-derived frequency; measured_hz is a
 // separate, independently acquired value (0 when not measured) and never
 // changes the calculated verdict.
 inline ClockVerdict evaluateClock(const ClockReport &report) {
-  const bool ready = (report.source == nullptr) ? false
-                     : (report.source[0] == 'h' && report.source[1] == 's' &&
-                        report.source[2] == 'e')
-                         ? (report.hse_ready && report.pll_ready)
-                         : report.hsi_ready;
+  bool ready = false;
+  if (report.source != nullptr) {
+    if (sourceContains(report.source, "pll")) {
+      const bool source_ready = sourceContains(report.source, "hse")
+                                    ? report.hse_ready
+                                    : report.hsi_ready;
+      ready = source_ready && report.pll_ready;
+    } else if (sourceContains(report.source, "hse")) {
+      ready = report.hse_ready;
+    } else {
+      ready = report.hsi_ready;
+    }
+  }
   if (!report.switch_ok) {
     return {false, "clock-switch", "clock switch failed"};
   }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -92,15 +93,15 @@ class RttStreamParser:
         return produced
 
     def finish(self) -> list[Event]:
-        """Flush a final partial line at end of stream."""
+        """Record a trailing partial line; truncated event lines are errors."""
         if not self.state.buffer:
             return []
-        line = self.state.buffer
+        fragment = self.state.buffer
         self.state.buffer = ""
-        event = parse_line(line, self.state)
-        if event is not None:
-            self.events.append(event)
-            return [event]
+        if fragment.startswith(PREFIX):
+            self.state.malformed.append(f"truncated event: {fragment}")
+            return []
+        self.state.firmware_log.append(fragment)
         return []
 
 
@@ -132,9 +133,10 @@ def evaluate_text(
     *,
     expected_build: str | None = None,
     expected_test: str | None = None,
+    required_checks: Iterable[str] = (),
     timed_out: bool = False,
 ) -> RunResult:
-    """Evaluate a captured RTT stream against expected build/test identity."""
+    """Evaluate a captured RTT stream against build identity and required checks."""
     parser = RttStreamParser()
     parser.feed(text.encode("utf-8"))
     parser.finish()
@@ -169,7 +171,9 @@ def evaluate_text(
     if len(tests) != 1:
         errors.append(f"conflicting test IDs: {', '.join(sorted(tests))}")
     test = next(iter(tests)) if len(tests) == 1 else None
-    if expected_build is not None and build is not None and build != expected_build:
+    if not expected_build:
+        errors.append("missing expected build ID")
+    elif build is not None and build != expected_build:
         errors.append(f"stale/foreign build ID {build}, expected {expected_build}")
     if expected_test is not None and test is not None and test != expected_test:
         errors.append(f"unexpected test ID {test}, expected {expected_test}")
@@ -179,10 +183,20 @@ def evaluate_text(
         for e in parser.events
         if e.kind == "RESULT"
     ]
+    starts = [e for e in parser.events if e.kind == "START"]
+    if not starts:
+        errors.append("missing START event")
     seqs = [e.seq for e in parser.events]
     if seqs != sorted(seqs) or len(set(seqs)) != len(seqs):
         errors.append("non-monotonic or duplicate sequence numbers")
+    required = tuple(dict.fromkeys(required_checks))
+    present_checks = {check.check_id for check in checks}
+    for check_id in required:
+        if check_id not in present_checks:
+            errors.append(f"missing required check: {check_id}")
     ends = [e for e in parser.events if e.kind == "END"]
+    if len(ends) > 1:
+        errors.append("multiple END events")
     base = RunResult(
         status="error",
         reason="",

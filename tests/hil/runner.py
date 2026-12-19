@@ -39,6 +39,19 @@ class Profile:
     probe_serial: str
     test_timeout_s: int
     uarts: dict[str, dict[str, Any]]
+    interface_cfg: str = "interface/stlink.cfg"
+    target_cfg: str = "target/stm32f4x.cfg"
+    transport: str = "hla_swd"
+    swd_speed_khz: int = 2000
+    flash_timeout_s: int = 30
+    rtt_capture_s: int = 10
+    rtt_address: int = 0x20000000
+    rtt_size: int = 0x20000
+    rtt_channel: int = 0
+    openocd_executable: str = "openocd"
+    required_checks: tuple[str, ...] = ()
+    uart_test_mode: str = "loopback"
+    uart_test_role: str = "loopback"
 
 
 @dataclass(frozen=True)
@@ -75,14 +88,97 @@ def load_profile(path: Path) -> Profile:
     test_timeout = timeouts.get("test_s", 60)
     if not isinstance(test_timeout, int) or test_timeout <= 0:
         raise ValueError(f"{path}: timeouts.test_s must be a positive integer")
+    flash_timeout = timeouts.get("flash_s", 30)
+    rtt_capture = timeouts.get("rtt_capture_s", 10)
+    for key, value in (("flash_s", flash_timeout), ("rtt_capture_s", rtt_capture)):
+        if not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{path}: timeouts.{key} must be a positive integer")
+    probe = profile["probe"]
+    target = profile["target"]
+    interface_cfg = profile.get("interface_cfg")
+    if not isinstance(interface_cfg, str) or not interface_cfg:
+        if probe == "stlink":
+            interface_cfg = "interface/stlink.cfg"
+        else:
+            raise ValueError(f"{path}: missing profile.interface_cfg")
+    target_cfg = profile.get("target_cfg")
+    if not isinstance(target_cfg, str) or not target_cfg:
+        if target.startswith("STM32F4"):
+            target_cfg = "target/stm32f4x.cfg"
+        elif target.startswith("STM32G0"):
+            target_cfg = "target/stm32g0x.cfg"
+        else:
+            raise ValueError(f"{path}: missing profile.target_cfg")
+    transport = profile.get("transport", "hla_swd")
+    if not isinstance(transport, str) or not transport:
+        raise ValueError(f"{path}: profile.transport must be a string")
+    speed = profile.get("swd_speed_khz", 2000)
+    if not isinstance(speed, int) or speed <= 0:
+        raise ValueError(f"{path}: profile.swd_speed_khz must be a positive integer")
+    rtt_address = profile.get("rtt_address", 0x20000000)
+    rtt_size = profile.get("rtt_size", 0x20000)
+    rtt_channel = profile.get("rtt_channel", 0)
+    if not isinstance(rtt_address, int) or rtt_address <= 0:
+        raise ValueError(f"{path}: profile.rtt_address must be a positive integer")
+    if not isinstance(rtt_size, int) or rtt_size <= 0:
+        raise ValueError(f"{path}: profile.rtt_size must be a positive integer")
+    if not isinstance(rtt_channel, int) or rtt_channel < 0:
+        raise ValueError(f"{path}: profile.rtt_channel must be a non-negative integer")
+    openocd_executable = profile.get("openocd", "openocd")
+    if not isinstance(openocd_executable, str) or not openocd_executable:
+        raise ValueError(f"{path}: profile.openocd must be a string")
+    uarts_value = data.get("uarts", {})
+    if not isinstance(uarts_value, dict):
+        raise ValueError(f"{path}: [uarts] must be a table")
+    uart_test = data.get("uart_test")
+    if not isinstance(uart_test, dict):
+        raise ValueError(f"{path}: missing [uart_test] UART test configuration")
+    uart_mode = uart_test.get("mode")
+    uart_role = uart_test.get("role")
+    if uart_mode not in ("loopback", "host-echo"):
+        raise ValueError(f"{path}: uart_test.mode must be 'loopback' or 'host-echo'")
+    if not isinstance(uart_role, str) or not uart_role:
+        raise ValueError(f"{path}: uart_test.role must be a non-empty string")
+    if uart_role not in uarts_value or not isinstance(uarts_value[uart_role], dict):
+        raise ValueError(
+            f"{path}: uart_test role '{uart_role}' is not configured under [uarts]"
+        )
+    uart_cfg = uarts_value[uart_role]
+    device = uart_cfg.get("device")
+    baud = uart_cfg.get("baud")
+    if not isinstance(device, str) or not device:
+        raise ValueError(f"{path}: uarts.{uart_role}.device must be a non-empty string")
+    if not isinstance(baud, int) or baud <= 0:
+        raise ValueError(f"{path}: uarts.{uart_role}.baud must be a positive integer")
+    checks_table = data.get("checks", {})
+    if not isinstance(checks_table, dict):
+        raise ValueError(f"{path}: [checks] must be a table")
+    required_checks_value = checks_table.get("required", [])
+    if not isinstance(required_checks_value, list) or not all(
+        isinstance(item, str) and item for item in required_checks_value
+    ):
+        raise ValueError(f"{path}: checks.required must be a list of non-empty strings")
     return Profile(
         name=profile["name"],
         board=profile["board"],
-        target=profile["target"],
-        probe=profile["probe"],
+        target=target,
+        probe=probe,
         probe_serial=profile["probe_serial"],
         test_timeout_s=test_timeout,
         uarts=dict(data.get("uarts", {})),
+        interface_cfg=interface_cfg,
+        target_cfg=target_cfg,
+        transport=transport,
+        swd_speed_khz=speed,
+        flash_timeout_s=flash_timeout,
+        rtt_capture_s=rtt_capture,
+        rtt_address=rtt_address,
+        rtt_size=rtt_size,
+        rtt_channel=rtt_channel,
+        openocd_executable=openocd_executable,
+        required_checks=tuple(required_checks_value),
+        uart_test_mode=uart_mode,
+        uart_test_role=uart_role,
     )
 
 
@@ -130,6 +226,13 @@ def select_firmware(
             f"manifest board {board} does not match profile board {profile.board}"
         )
     build_id = manifest.get("hil_build_id")
+    if build_id is not None:
+        if not isinstance(build_id, str) or not build_id:
+            raise FirmwareError("manifest hil_build_id must be a non-empty string")
+        if build_id.encode() not in elf.read_bytes():
+            raise FirmwareError(
+                f"manifest build ID '{build_id}' is not embedded in firmware ELF"
+            )
     return Firmware(
         elf=elf,
         sha256=sha256_file(elf),
@@ -139,8 +242,9 @@ def select_firmware(
     )
 
 
-def _write_infra_result(artifacts: Path, reason: str) -> None:
+def _write_infra_result(artifacts: Path, reason: str, openocd_log: str = "") -> None:
     artifacts.mkdir(parents=True, exist_ok=True)
+    (artifacts / "openocd.log").write_text(openocd_log)
     result = rtt.RunResult(status="infra_error", reason=reason, build_id=None, test_id=None)
     result.errors.append(reason)
     rtt.write_reports(result, artifacts, b"")
@@ -166,15 +270,18 @@ def evaluate_and_publish(
     expected_test: str | None,
     timed_out: bool = False,
     flash_log: str = "",
+    openocd_log: str = "",
 ) -> int:
     """Run the shared evaluation/report pipeline for one capture."""
     artifacts.mkdir(parents=True, exist_ok=True)
     (artifacts / "flash.log").write_text(flash_log)
+    (artifacts / "openocd.log").write_text(openocd_log)
     text = raw.decode("utf-8", errors="replace")
     result = rtt.evaluate_text(
         text,
         expected_build=expected_build or firmware.build_id,
         expected_test=expected_test,
+        required_checks=profile.required_checks,
         timed_out=timed_out,
     )
     rtt.write_reports(result, artifacts, raw)
@@ -236,14 +343,16 @@ def run_physical(
             expected_test=expected_test,
             timed_out=True,
             flash_log="RTT capture timed out\n",
+            openocd_log=exc.log,
         )
     except swd.AdapterError as exc:
-        _write_infra_result(artifacts, f"{type(exc).__name__}: {exc}")
+        _write_infra_result(artifacts, f"{type(exc).__name__}: {exc}", getattr(exc, "log", ""))
         return EXIT_INFRA
     raw = bytes(getattr(session, "rtt", b""))
     flash_log = str(getattr(session, "flash_log", ""))
+    openocd_log = str(getattr(session, "openocd_log", ""))
     if not raw.strip():
-        _write_infra_result(artifacts, "empty RTT capture")
+        _write_infra_result(artifacts, "empty RTT capture", openocd_log)
         return EXIT_INFRA
     return evaluate_and_publish(
         raw=raw,
@@ -252,7 +361,9 @@ def run_physical(
         profile=profile,
         expected_build=expected_build,
         expected_test=expected_test,
+        timed_out=True,
         flash_log=flash_log,
+        openocd_log=openocd_log,
     )
 
 
@@ -298,7 +409,28 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return EXIT_PASS
-    adapter = swd.OpenOcdAdapter(executable=profile.probe, target_cfg="target/stm32f4x.cfg")
+    expected_build = args.build_id or firmware.build_id
+    if not expected_build:
+        message = "missing expected build ID for physical firmware run"
+        print(f"hil runner: {message}", file=sys.stderr)
+        _write_infra_result(args.artifacts, message)
+        return EXIT_INFRA
+    if expected_build.encode() not in firmware.elf.read_bytes():
+        message = f"build ID '{expected_build}' is not embedded in firmware ELF"
+        print(f"hil runner: {message}", file=sys.stderr)
+        _write_infra_result(args.artifacts, message)
+        return EXIT_INFRA
+    adapter = swd.OpenOcdAdapter(
+        executable=profile.openocd_executable,
+        interface_cfg=profile.interface_cfg,
+        target_cfg=profile.target_cfg,
+        transport=profile.transport,
+        speed_khz=profile.swd_speed_khz,
+        rtt_address=profile.rtt_address,
+        rtt_size=profile.rtt_size,
+        rtt_channel=profile.rtt_channel,
+        flash_timeout_s=float(profile.flash_timeout_s),
+    )
     return run_physical(
         profile,
         firmware,

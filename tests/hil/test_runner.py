@@ -163,6 +163,74 @@ class RunnerTests(unittest.TestCase):
         )
         self.assertEqual(code, runner.EXIT_INFRA)
 
+    def test_manifest_build_id_must_be_embedded_in_elf(self) -> None:
+        manifest = self.root / "manifest.json"
+        base = {
+            "format": "stmtool-artifact-v1",
+            "kind": "firmware",
+            "project": "f407-hil",
+            "app": "app",
+            "board": "f4-discovery",
+            "chip": "STM32F407VG",
+            "load_address": "0x08000000",
+            "artifacts": {
+                "elf": {
+                    "path": "firmware.elf",
+                    "sha256": runner.sha256_file(self.firmware),
+                }
+            },
+        }
+        base["hil_build_id"] = "deadbeef"
+        manifest.write_text(json.dumps(base))
+        with self.assertRaises(runner.FirmwareError):
+            runner.select_firmware(self.profile, manifest_path=manifest)
+        self.firmware.write_bytes(b"hil-elf-deadbeef")
+        base["artifacts"]["elf"]["sha256"] = runner.sha256_file(self.firmware)
+        manifest.write_text(json.dumps(base))
+        fw = runner.select_firmware(self.profile, manifest_path=manifest)
+        self.assertEqual(fw.build_id, "deadbeef")
+
+    def test_missing_required_check_is_error_not_pass(self) -> None:
+        missing = self.root / "missing-check.log"
+        missing.write_text(
+            "RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 1 START\n"
+            "RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 2 RESULT PASS hsi16\n"
+            "RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 3 RESULT PASS hse-pll168\n"
+            "RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 4 END PASS\n"
+        )
+        code = runner.run_fixture(
+            self.profile,
+            self.fw,
+            missing,
+            self.artifacts,
+            expected_build="a1b2c3d4",
+            expected_test="hil-suite",
+        )
+        self.assertEqual(code, runner.EXIT_INFRA)
+        payload = json.loads((self.artifacts / "result.json").read_text())
+        self.assertEqual(payload["status"], "error")
+        self.assertTrue((self.artifacts / "openocd.log").is_file())
+
+    def test_fixture_without_uart_profile_config_is_rejected(self) -> None:
+        broken = self.root / "broken.toml"
+        src = (HERE / "profiles" / "f4-discovery.toml").read_text()
+        broken.write_text(
+            src.replace('[uart_test]\nmode = "loopback"\nrole = "loopback"\n', "")
+        )
+        code = runner.main(
+            [
+                "--profile",
+                str(broken),
+                "--firmware",
+                str(self.firmware),
+                "--fixture",
+                str(HERE / "fixtures" / "rtt" / "success.log"),
+                "--artifacts",
+                str(self.root / "broken-artifacts"),
+            ]
+        )
+        self.assertEqual(code, runner.EXIT_INFRA)
+
     def test_cli_dry_run(self) -> None:
         code = runner.main(
             [

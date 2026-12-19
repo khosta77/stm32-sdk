@@ -3,15 +3,28 @@ name = "g0-board"
 board = "stm32g0-dev-board"
 revision = "rev-1"
 target = "STM32G0B1CC"
-probe = "openocd"
+probe = "stlink"
+interface_cfg = "interface/stlink.cfg"
+transport = "hla_swd"
+target_cfg = "target/stm32g0x.cfg"
 probe_serial = "000000000000000000000000"
 swd_speed_khz = 1000
+rtt_address = 0x20000000
+rtt_size = 0x24000
+rtt_channel = 0
 
 [uarts.console]
 device = "/dev/cu.usbserial-A50285BI"
 baud = 115200
 role = "console"
 fixture = "FT232RL J301"
+
+[uart_test]
+mode = "host-echo"
+role = "console"
+
+[checks]
+required = ["hsi16", "hsi16-pll64", "uart-echo"]
 
 [timeouts]
 flash_s = 30

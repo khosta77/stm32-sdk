@@ -4,8 +4,14 @@ board = "f4-discovery"
 revision = "rev-C"
 target = "STM32F407VG"
 probe = "stlink"
+interface_cfg = "interface/stlink.cfg"
+transport = "hla_swd"
+target_cfg = "target/stm32f4x.cfg"
 probe_serial = "066EFF495750724967204239"
 swd_speed_khz = 4000
+rtt_address = 0x20000000
+rtt_size = 0x20000
+rtt_channel = 0
 
 [uarts.console]
 device = "/dev/cu.usbmodemF4"
@@ -18,6 +24,13 @@ baud = 115200
 role = "loopback"
 fixture = "PA2-PA3 jumper"
 
+[uart_test]
+mode = "loopback"
+role = "loopback"
+
+[checks]
+required = ["hsi16", "hse-pll168", "crc-check-value", "crc-software-match", "crc-stream-chunks", "uart-echo"]
+
 [timeouts]
 flash_s = 30
 rtt_capture_s = 10
@@ -26,6 +39,3 @@ test_s = 60
 [fixture]
 required = ["SWD", "USART2 loopback jumper"]
 notes = "PA2 TX wired to PA3 RX"
-
-[checks]
-required = ["crc-check-value", "crc-software-match", "crc-stream-chunks"]

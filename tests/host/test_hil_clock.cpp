@@ -16,6 +16,20 @@ TEST(hil_clock_accepts_hsi_and_pll_profiles) {
       pll{"hse-pll168", 168000000U, 168000000U, 0U, true, true, true, true};
   EXPECT_EQ(evaluateClock(pll).ok, true);
   EXPECT_EQ(std::strcmp(evaluateClock(pll).check_id, "clock"), 0);
+  ClockReport
+      g0pll{"hsi16-pll64", 64000000U, 64000000U, 0U, true, false, true, true};
+  EXPECT_EQ(evaluateClock(g0pll).ok, true);
+  ClockReport g0pll_not_ready{
+      "hsi16-pll64",
+      64000000U,
+      64000000U,
+      0U,
+      true,
+      false,
+      false,
+      true
+  };
+  EXPECT_EQ(evaluateClock(g0pll_not_ready).ok, false);
 }
 
 TEST(hil_clock_rejects_mismatch_not_ready_and_switch_fail) {
