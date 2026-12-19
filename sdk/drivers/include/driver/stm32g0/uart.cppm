@@ -130,6 +130,14 @@ public:
   Uart(const Uart &) = delete;
   Uart &operator=(const Uart &) = delete;
 
+  void reconfigure(const UartConfig &cfg) {
+    const uint32_t pclk =
+        (&_periph == USART1) ? getApb2Clock() : getApb1Clock();
+    reg::clear(_periph.CR1, USART_CR1_UE);
+    reg::write(_periph.BRR, (pclk + cfg.baudrate / 2U) / cfg.baudrate);
+    reg::set(_periph.CR1, USART_CR1_UE);
+  }
+
   [[nodiscard]] size_t write(std::span<const uint8_t> data) {
 #ifdef STM32_USE_FREERTOS
     xSemaphoreTake(_mutex, portMAX_DELAY);

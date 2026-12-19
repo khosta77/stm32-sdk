@@ -128,6 +128,7 @@ struct MockSpi {
     return std::span<const uint8_t>{captured, capturedLen};
   }
 
+  Status configure(const driver::SpiConfig &) { return Status::Ok; }
   Status transfer(std::span<const uint8_t> tx, std::span<uint8_t> rx) {
     capturedLen += detail::appendBytes(captured, capturedLen, tx);
     detail::drainInto(responses, responseLen, responsePos, rx);

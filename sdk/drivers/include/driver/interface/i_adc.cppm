@@ -12,6 +12,50 @@ struct AdcConfig {
   uint16_t sampleCycles;
 };
 
+constexpr Result<uint8_t> adcResolutionCode(uint8_t bits) {
+  if (bits == 12U) {
+    return uint8_t{0};
+  }
+  if (bits == 10U) {
+    return uint8_t{1};
+  }
+  if (bits == 8U) {
+    return uint8_t{2};
+  }
+  if (bits == 6U) {
+    return uint8_t{3};
+  }
+  return Status::InvalidArg;
+}
+
+constexpr Result<uint8_t> g0AdcSampleCode(uint32_t sampleCycles) {
+  if (sampleCycles == 0U || sampleCycles > 79U) {
+    return Status::InvalidArg;
+  }
+  if (sampleCycles <= 1U) {
+    return uint8_t{0};
+  }
+  if (sampleCycles <= 2U) {
+    return uint8_t{1};
+  }
+  if (sampleCycles <= 4U) {
+    return uint8_t{2};
+  }
+  if (sampleCycles <= 7U) {
+    return uint8_t{3};
+  }
+  if (sampleCycles <= 12U) {
+    return uint8_t{4};
+  }
+  if (sampleCycles <= 19U) {
+    return uint8_t{5};
+  }
+  if (sampleCycles <= 39U) {
+    return uint8_t{6};
+  }
+  return uint8_t{7};
+}
+
 template <AdcConfig C>
 consteval AdcConfig adc() {
   static_assert(

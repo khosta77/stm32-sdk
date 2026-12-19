@@ -70,44 +70,11 @@ private:
 
 public:
   Spi(SPI_TypeDef &periph, const SpiConfig &cfg) : _periph(periph), _cfg(cfg) {
-    reg::write(_periph.CR1, 0);
-
-    uint32_t cr1 = SPI_CR1_MSTR | SPI_CR1_SSI | SPI_CR1_SSM;
-
-    // SPI1, SPI4, SPI5, SPI6 sit on APB2; SPI2 and SPI3 sit on APB1.
-    uint32_t pclk;
-    if (&_periph == SPI2 || &_periph == SPI3) {
-      pclk = getApb1Clock();
-    } else {
-      pclk = getApb2Clock();
-    }
-    uint32_t div = pclk / _cfg.clockHz;
-    uint32_t br = 0;
-    while ((1U << (br + 1)) < div && br < 7) {
-      ++br;
-    }
-    cr1 |= (br << SPI_CR1_BR_Pos);
-
-    const uint8_t mode = static_cast<uint8_t>(_cfg.mode);
-    if (mode & 0x01) {
-      cr1 |= SPI_CR1_CPHA;
-    }
-    if (mode & 0x02) {
-      cr1 |= SPI_CR1_CPOL;
-    }
-    if (_cfg.lsbFirst) {
-      cr1 |= SPI_CR1_LSBFIRST;
-    }
-    // Data size is fixed at 8 bits: SpiConfig rejects Bits16 at compile time
-    // (the transfer path drives DR one byte at a time). DFF is left cleared.
-
-    reg::write(_periph.CR1, cr1);
-    reg::set(_periph.CR1, SPI_CR1_SPE);
-
 #ifdef STM32_USE_FREERTOS
     _mutex = xSemaphoreCreateMutex();
     configASSERT(_mutex);
 #endif
+    (void) configure(cfg);
   }
 
   ~Spi() {
@@ -123,6 +90,43 @@ public:
 
   Spi(const Spi &) = delete;
   Spi &operator=(const Spi &) = delete;
+
+  [[nodiscard]] Status configure(const SpiConfig &cfg) {
+    _cfg = cfg;
+    (void) waitNotBusy();
+    reg::clear(_periph.CR1, SPI_CR1_SPE);
+    reg::write(_periph.CR1, 0);
+
+    uint32_t cr1 = SPI_CR1_MSTR | SPI_CR1_SSI | SPI_CR1_SSM;
+    uint32_t pclk = 0;
+    if (&_periph == SPI2 || &_periph == SPI3) {
+      pclk = getApb1Clock();
+    } else {
+      pclk = getApb2Clock();
+    }
+    const uint32_t div = pclk / cfg.clockHz;
+    uint32_t br = 0;
+    while ((1U << (br + 1)) < div && br < 7) {
+      ++br;
+    }
+    cr1 |= (br << SPI_CR1_BR_Pos);
+
+    const uint8_t mode = static_cast<uint8_t>(cfg.mode);
+    if ((mode & 0x01) != 0U) {
+      cr1 |= SPI_CR1_CPHA;
+    }
+    if ((mode & 0x02) != 0U) {
+      cr1 |= SPI_CR1_CPOL;
+    }
+    if (cfg.lsbFirst) {
+      cr1 |= SPI_CR1_LSBFIRST;
+    }
+    reg::write(_periph.CR1, cr1);
+    reg::set(_periph.CR1, SPI_CR1_SPE);
+    return Status::Ok;
+  }
+
+  [[nodiscard]] const SpiConfig &config() const { return _cfg; }
 
   [[nodiscard]] Status
   transfer(std::span<const uint8_t> txData, std::span<uint8_t> rxData) {

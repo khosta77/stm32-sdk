@@ -28,6 +28,14 @@ inline void modify(volatile uint32_t &reg, uint32_t clrMask, uint32_t setMask) {
   reg = (reg & ~clrMask) | setMask;
 }
 
+[[nodiscard]] inline uint8_t get8(volatile uint8_t &reg) {
+  return reg;
+}
+
+inline void write8(volatile uint8_t &reg, uint8_t val) {
+  reg = val;
+}
+
 [[nodiscard]] inline uint32_t positionVal(uint32_t val) {
   uint32_t pos = 0;
   while (pos < 32 && !(val & (1U << pos))) {

@@ -21,22 +21,47 @@ class Spi {
     return (&_periph == SPI1) ? getApb2Clock() : getApb1Clock();
   }
 
-  [[nodiscard]] Status waitTx() const {
+  static constexpr uint32_t kErrorFlags =
+      SPI_SR_OVR | SPI_SR_MODF | SPI_SR_CRCERR | SPI_SR_FRE;
+
+  static volatile uint8_t &dataRegister8(SPI_TypeDef &periph) {
+    return reinterpret_cast<volatile uint8_t &>(periph.DR);
+  }
+
+  [[nodiscard]] Status waitFlag(uint32_t flag) const {
     for (uint32_t i = 0, n = getTimeoutLoops(); i < n; ++i) {
-      if (reg::read(_periph.SR, SPI_SR_TXE)) {
+      const uint32_t sr = reg::get(_periph.SR);
+      if ((sr & kErrorFlags) != 0U) {
+        return Status::BusError;
+      }
+      if ((sr & flag) != 0U) {
         return Status::Ok;
       }
     }
     return Status::Timeout;
   }
 
-  [[nodiscard]] Status waitRx() const {
-    for (uint32_t i = 0, n = getTimeoutLoops(); i < n; ++i) {
-      if (reg::read(_periph.SR, SPI_SR_RXNE)) {
-        return Status::Ok;
-      }
+  void clearOverrun() const {
+    if (reg::read(_periph.SR, SPI_SR_OVR)) {
+      (void) reg::get8(dataRegister8(_periph));
+      (void) reg::get(_periph.SR);
     }
-    return Status::Timeout;
+  }
+
+  [[nodiscard]] Status waitTx() const {
+    const Status st = waitFlag(SPI_SR_TXE);
+    if (st != Status::Ok) {
+      clearOverrun();
+    }
+    return st;
+  }
+
+  [[nodiscard]] Status waitRx() const {
+    const Status st = waitFlag(SPI_SR_RXNE);
+    if (st != Status::Ok) {
+      clearOverrun();
+    }
+    return st;
   }
 
 public:
@@ -65,7 +90,10 @@ public:
       cr1 |= SPI_CR1_LSBFIRST;
     }
     reg::write(_periph.CR1, cr1);
-    reg::write(_periph.CR2, SPI_CR2_DS_0 | SPI_CR2_DS_1 | SPI_CR2_DS_2);
+    reg::write(
+        _periph.CR2,
+        SPI_CR2_FRXTH | SPI_CR2_DS_0 | SPI_CR2_DS_1 | SPI_CR2_DS_2
+    );
     reg::set(_periph.CR1, SPI_CR1_SPE);
     return Status::Ok;
   }
@@ -78,12 +106,12 @@ public:
       if (st != Status::Ok) {
         return st;
       }
-      reg::write(_periph.DR, tx[i]);
+      reg::write8(dataRegister8(_periph), tx[i]);
       st = waitRx();
       if (st != Status::Ok) {
         return st;
       }
-      rx[i] = static_cast<uint8_t>(reg::get(_periph.DR));
+      rx[i] = reg::get8(dataRegister8(_periph));
     }
     return Status::Ok;
   }
@@ -94,12 +122,12 @@ public:
       if (st != Status::Ok) {
         return st;
       }
-      reg::write(_periph.DR, tx[i]);
+      reg::write8(dataRegister8(_periph), tx[i]);
       st = waitRx();
       if (st != Status::Ok) {
         return st;
       }
-      (void) reg::get(_periph.DR);
+      (void) reg::get8(dataRegister8(_periph));
     }
     return Status::Ok;
   }
@@ -111,12 +139,12 @@ public:
       if (st != Status::Ok) {
         return st;
       }
-      reg::write(_periph.DR, dummy);
+      reg::write8(dataRegister8(_periph), dummy);
       st = waitRx();
       if (st != Status::Ok) {
         return st;
       }
-      rx[i] = static_cast<uint8_t>(reg::get(_periph.DR));
+      rx[i] = reg::get8(dataRegister8(_periph));
     }
     return Status::Ok;
   }

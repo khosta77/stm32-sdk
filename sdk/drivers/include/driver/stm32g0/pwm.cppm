@@ -15,6 +15,8 @@ class Pwm {
   TIM_TypeDef &_tim;
   uint8_t _channel;
   PwmConfig _cfg{0, 0};
+  PwmTiming _timing{0, 0, 0, 0};
+  bool _configured{false};
 
   [[nodiscard]] static volatile uint32_t &ccr(TIM_TypeDef &tim, uint8_t ch) {
     if (ch == 1)
@@ -65,32 +67,39 @@ public:
   }
 
   [[nodiscard]] Status configure(const PwmConfig &cfg) {
-    if (cfg.frequencyHz == 0 || cfg.dutyPercent > 100 || _channel < 1 ||
-        _channel > 4) {
+    if (_channel < 1 || _channel > 4) {
       return Status::InvalidArg;
     }
+    const Result<PwmTiming> timing = computePwmTiming(getTimerClock(_tim), cfg);
+    if (!timing.ok()) {
+      return timing.status();
+    }
     _cfg = cfg;
+    _timing = timing.value();
+    _configured = true;
     reg::clear(_tim.CR1, TIM_CR1_CEN);
-    const uint32_t kernel = getApb1Clock();
-    const uint32_t ticks = kernel / cfg.frequencyHz;
-    const uint32_t psc = ticks > 65536U ? (ticks / 65536U) : 1U;
-    const uint32_t arr = (ticks / psc) - 1U;
-    reg::write(_tim.PSC, psc - 1U);
-    reg::write(_tim.ARR, arr == 0 ? 1U : arr);
+    reg::write(_tim.PSC, _timing.psc);
+    reg::write(_tim.ARR, _timing.arr);
     outputEnable();
     return setDuty(cfg.dutyPercent);
   }
 
   [[nodiscard]] Status setDuty(uint8_t duty) {
-    if (duty > 100) {
+    if (!_configured || duty > 100) {
       return Status::InvalidArg;
     }
-    const uint32_t arr = reg::get(_tim.ARR);
-    reg::write(ccr(_tim, _channel), (arr + 1U) * duty / 100U);
+    const Result<uint32_t> ccrValue = pwmDutyCcr(_timing.arr, duty);
+    if (!ccrValue.ok()) {
+      return ccrValue.status();
+    }
+    reg::write(ccr(_tim, _channel), ccrValue.value());
     return Status::Ok;
   }
 
   [[nodiscard]] Status start() {
+    if (!_configured) {
+      return Status::InvalidArg;
+    }
     reg::set(_tim.CR1, TIM_CR1_CEN);
     return Status::Ok;
   }

@@ -6,11 +6,12 @@ export module driver.w5500;
 
 import driver.types;
 import driver.spi;
+import driver.spi_transaction;
 import driver.gpio;
 
 export namespace driver {
 
-template <ISpi SpiDriver, IGpioPin CsDriver>
+template <IConfigurableSpi SpiDriver, IGpioPin CsDriver>
 class W5500 {
 public:
   struct Config {
@@ -22,6 +23,9 @@ public:
   };
 
 private:
+  using Transaction = SpiDeviceTransaction<SpiDriver, CsDriver>;
+  using Session = typename Transaction::Session;
+
   struct Reg {
     static constexpr uint16_t MR = 0x0000;
     static constexpr uint16_t GAR = 0x0001;
@@ -32,8 +36,7 @@ private:
     static constexpr uint16_t VERSIONR = 0x0039;
   };
 
-  SpiDriver &_spi;
-  CsDriver &_cs;
+  Transaction &_bus;
   Config _cfg;
 
   [[nodiscard]] Status
@@ -43,12 +46,15 @@ private:
         static_cast<uint8_t>(addr & 0xFFU),
         0x04U,
     };
-    _cs.reset();
-    Status st = _spi.write({header, 3});
-    if (st == Status::Ok && !data.empty()) {
-      st = _spi.write(data);
+    Session session{_bus};
+    Status st = session.begin();
+    if (st == Status::Ok) {
+      st = session.write({header, 3});
+      if (st == Status::Ok && !data.empty()) {
+        st = session.write(data);
+      }
     }
-    _cs.set();
+    session.end();
     return st;
   }
 
@@ -58,20 +64,20 @@ private:
         static_cast<uint8_t>(addr & 0xFFU),
         0x00U,
     };
-    _cs.reset();
-    Status st = _spi.write({header, 3});
+    Session session{_bus};
+    Status st = session.begin();
     if (st == Status::Ok) {
-      st = _spi.read(data);
+      st = session.write({header, 3});
+      if (st == Status::Ok) {
+        st = session.read(data);
+      }
     }
-    _cs.set();
+    session.end();
     return st;
   }
 
 public:
-  W5500(SpiDriver &spi, CsDriver &cs, const Config &cfg)
-      : _spi(spi), _cs(cs), _cfg(cfg) {
-    _cs.set();
-  }
+  W5500(Transaction &bus, const Config &cfg) : _bus(bus), _cfg(cfg) {}
 
   [[nodiscard]] Result<uint8_t> version() {
     uint8_t value = 0;
@@ -118,6 +124,27 @@ public:
       return st;
     }
     return Result<uint8_t>{value};
+  }
+
+  [[nodiscard]] Result<bool> linkUp() {
+    const Result<uint8_t> phy = phyConfig();
+    if (!phy.ok()) {
+      return phy.status();
+    }
+    return Result<bool>{(phy.value() & 0x01U) != 0U};
+  }
+
+  [[nodiscard]] Status waitLink(uint32_t pollLoops) {
+    for (uint32_t i = 0; i < pollLoops; ++i) {
+      const Result<bool> link = linkUp();
+      if (!link.ok()) {
+        return link.status();
+      }
+      if (link.value()) {
+        return Status::Ok;
+      }
+    }
+    return Status::Timeout;
   }
 
   [[nodiscard]] const Config &config() const { return _cfg; }
