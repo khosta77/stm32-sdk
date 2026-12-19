@@ -23,13 +23,20 @@ Legacy-профиль прямой прошивки: одна область `fi
 
 ## Входы
 
-- Линкер: `STM32_APP_OFFSET` (опционально, по умолчанию 0) добавляет смещение
-  слота к `FLASH ORIGIN`; `SCB->VTOR` инициализируется из `__vectors_start`
-  линкера (работает на Cortex-M0+ с `__VTOR_PRESENT`).
+- Линкер: CMake SDK принимает `STM32_APP_OFFSET` (по умолчанию 0) и
+  `STM32_APP_SIZE` (по умолчанию остаток flash), проверяет диапазон относительно
+  размера flash чипа и записывает `FLASH ORIGIN`/`LENGTH` в `mem.ld`;
+  `SCB->VTOR` инициализируется из `__vectors_start` линкера (работает на
+  Cortex-M0+ с `__VTOR_PRESENT`). Для проекта G0B1CC с `[boot] enabled = true`
+  stmtool передаёт загрузчику `APP_OFFSET=0`, `APP_SIZE=32768`, а сборкам
+  app/factory — `APP_OFFSET=32768`, `APP_SIZE=98304`.
 - Хранилище/загрузчик: `driver::stm32g0::InternalFlash` (страницы 2 КиБ) и
   область настроек внутри `storage`.
 - Манифест: `out/<project>/<app>/firmware/manifest.json` содержит
-  `boot_sha256` для проверки совместимости приложения и загрузчика.
+  `load_address` (`0x08008000` для слота app-a G0) и `boot_sha256` для
+  проверки совместимости; `out/<project>/boot/manifest.json` хранит карту
+  `layout`, а ключ кеша загрузчика учитывает проектный `.config` (не фрагменты
+  приложений), поэтому app и factory используют один boot SHA.
 
 ## Ограничения и измерения для железа
 

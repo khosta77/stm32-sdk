@@ -1,7 +1,8 @@
 # MCUboot embedding assessment
 
-Status: design decision recorded, full port blocked on an external MCUboot
-checkout and hardware validation.
+Status: pinned upstream inspected (`v2.5.0`, commit
+`725d63c9d5bc1bb572d802e7a768daf504186daf`); full STM32G0 port remains
+blocked on an absent CMSIS-only port and hardware validation.
 
 ## Findings
 
@@ -20,20 +21,29 @@ checkout and hardware validation.
 
 ## Concrete blocker
 
-MCUboot is not vendored in the SDK and the offline slice has no pinned
-MCUboot/MCUboot-STM32 port checkout; building a CMSIS-only adapter against an
-unpinned upstream would not be reproducible. The following steps are required
-before calling the port proven:
+Pinned upstream `mcu-tools/mcuboot` `v2.5.0`
+(`725d63c9d5bc1bb572d802e7a768daf504186daf`) was inspected: `boot/` ships
+`bootutil` plus Zephyr, Mynewt, Mbed, Cypress, Espressif and NuttX ports; there
+is no bare-metal CMSIS/STM32G0 port or ready `flash_area`/crypto adapter for
+this SDK. The executable bootloader and signed in-firmware UART update
+(BOOT-03/BOOT-05) therefore remain blocked; stmtool's shared boot artifact and
+slot/map contract (BOOT-04) are implemented and verified with a real minimal
+boot/app/factory Docker build (boot at `0x08000000`, app/factory at
+`0x08008000`, same boot SHA). The following steps are required before calling
+the MCUboot/update path proven:
 
-1. Pin MCUboot release and STM32G0 port commit, vendor under
-   `third_party/mcuboot/` with license and record hash in this document.
+1. Pin a CMSIS-only STM32G0 port commit (or vendor upstream `bootutil` plus a
+   reviewed `flash_area` and crypto backend) under `third_party/mcuboot/` with
+   license and record hash in this document.
 2. Add `boot/CMakeLists.txt` in a project with `[boot] enabled = true`, using
    the `app-a`/`app-b`/`storage` map and `flash_area` adapter over
    `InternalFlash`.
 3. Sign test images with a generated test key (never committed); production
-   keys stay outside the repository.
-4. Run `tests/hil/boot_update.py` state-machine host tests plus hardware
-   accept/revert and interrupted-write tests in `HIL-BOOT`.
+   keys stay outside the repository, and add an executable firmware updater
+   using the verified bootloader image-verification primitives (the Python
+   `tests/hil/boot_update.py` state machine remains one host test).
+4. Run the executable updater's host/offline tests plus hardware accept/revert
+   and interrupted-write tests in `HIL-BOOT`.
 
 ## Decision and rollback
 

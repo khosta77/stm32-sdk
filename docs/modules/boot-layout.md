@@ -24,13 +24,20 @@ Legacy direct-flash profile: one `firmware` region at `0x08000000` length
 
 ## Inputs
 
-- Linker: `STM32_APP_OFFSET` (optional, default 0) adds the slot offset to
-  `FLASH ORIGIN`; `SCB->VTOR` is initialized from the linker's
-  `__vectors_start` (works on Cortex-M0+ with `__VTOR_PRESENT`).
+- Linker: SDK CMake accepts `STM32_APP_OFFSET` (default 0) and
+  `STM32_APP_SIZE` (default remaining flash), validates the range against the
+  chip flash size, and emits `FLASH ORIGIN`/`LENGTH` into `mem.ld`;
+  `SCB->VTOR` is initialized from the linker's `__vectors_start` (works on
+  Cortex-M0+ with `__VTOR_PRESENT`). For a G0B1CC project with `[boot]
+  enabled = true` stmtool passes `APP_OFFSET=0`, `APP_SIZE=32768` to the boot
+  build and `APP_OFFSET=32768`, `APP_SIZE=98304` to app/factory builds.
 - Storage/boot: `driver::stm32g0::InternalFlash` (2 KiB pages) and
   `dataset`/settings partition inside the `storage` region.
 - Manifest: `out/<project>/<app>/firmware/manifest.json` carries
-  `boot_sha256` so the installer verifies app/boot compatibility.
+  `load_address` (`0x08008000` for the G0 app-a slot) and `boot_sha256` so the
+  installer verifies app/boot compatibility; `out/<project>/boot/manifest.json`
+  records the `layout` map and its cache key includes the project-level
+  `.config` (not app fragments), so app and factory share one boot SHA.
 
 ## Caveats and measurements to collect on hardware
 

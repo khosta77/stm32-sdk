@@ -456,7 +456,7 @@ const uint32_t reference = soft.compute({data, len});
 - `SoftCrc` не зависит от CMSIS, весь `constexpr` и битовый (8 шагов на байт,
   ноль байт в `.rodata`), поэтому работает и на хосте, и внутри `consteval`, и
   на чипах без блока CRC. Он покрыт `tests/host/test_crc.cpp`; аппаратный путь
-  сверяется с ним на плате шаблоном `f4/unit-test-demo`.
+  сверяется с ним на плате шаблоном `unit-test-demo`.
 
 ## CircularBuffer — `driver.circular_buffer`
 
@@ -481,3 +481,73 @@ CircularBuffer<uint8_t, 256> fifo;  // N должно быть степенью 
   перенесённое число (ограничено свободным местом / доступными данными).
 - `size()`, `free_space()`, `empty()`, `full()`, `capacity()` запрашивают
   состояние. Все — `[[nodiscard]]`.
+
+## Общая SPI-транзакция — `driver.spi_transaction`
+
+```cpp
+import driver.spi_transaction;
+
+driver::SpiBusLock lock;
+driver::SpiDeviceTransaction<driver::stm32f4::Spi, driver::stm32f4::GpioPin>
+    flashBus{spi, flashCs, lock, flashCfg};
+sensor::W25q32<driver::stm32f4::Spi, driver::stm32f4::GpioPin> flash{
+    flashBus,
+    {.expectedJedecId = sensor::W25q32Spec::JEDEC_W25Q32JV,
+     .busyPollLoops = 5000000U}
+};
+```
+
+`SpiDeviceTransaction` владеет CS и неблокирующим `SpiBusLock`.
+`SpiDeviceTransaction::Session` (`begin()`/`end()`, RAII-деструктор) захватывает
+lock, применяет `SpiConfig` устройства, опускает CS и всегда поднимает CS и
+освобождает lock при ошибке/раннем возврате. Активные `write`/`read`/`transfer`
+идут в одной транзакции; другое устройство получает `Status::Busy` до её
+окончания. `W25q32` и `W5500` (включая `linkUp()`/`waitLink()` статуса PHY)
+принимают объект транзакции. `Spi` F4 и G0 предоставляют
+`configure(const SpiConfig&)` и `config()`.
+
+## Драйверы G0 — `driver.stm32g0.*`
+
+- **SPI**: 8-битный режим использует побайтовый доступ к `DR`
+  (`reg::get8`/`write8`) с `SPI_CR2_FRXTH=1` и DS=8 бит (RM0444);
+  ожидания TXE/RXNE проверяют OVR/MODF/CRCERR/FRE → `Status::BusError`,
+  таймауты → `Status::Timeout`, OVR очищается чтением DR и SR.
+- **I2C**: `computeI2cTiming(pclkHz, cfg)` — контракт частоты (Standard
+  100 кГц / Fast 400 кГц, PRESC/SCLH/SCLL/SDADEL/SCLDEL, достигнутая частота
+  в пределах 5 %); `I2c::configured()`, `achievedClockHz()`, `timing()`
+  предоставляют его. Неподдерживаемая скорость/режим или низкий PCLK дают
+  `InvalidArg`/отключённый контроллер. `NBYTES` ограничен 255; `readReg`
+  использует повторный START; NACK, bus error, арбитраж, overrun и таймаут
+  восстанавливают контроллер (`PE`/`SWRST`, очистка флагов ICR,
+  восстановление TIMINGR/PE).
+- **ADC**: `adcResolutionCode()` и `g0AdcSampleCode()` проверяют 12/10/8/6 бит
+  и код выборки 0..79 циклов (больше → `InvalidArg`); драйвер применяет
+  CFGR1.RES и SMPR.SMP1, возвращает `InvalidArg` для неверного конфига и
+  `Timeout`, если ADRDY/готовность не наступила.
+- **Внутренний flash**: `InternalFlash::eraseSector()` читает
+  `FLASH_OPTR_DUAL_BANK`/`nSWAP_BANK`, через `flash_ops::g0b1PageForIndex`
+  выбирает банк (`BKER`) и номер страницы (`PNB`), возвращает `HardwareError`
+  по флагам SR, прочитанным до очистки W1C. Логика диапазонов и адресации
+  покрыта `tests/host/test_flash_ops.cpp`; аппаратная проверка пишет/читает
+  последнюю страницу области `storage` и сравнивает readback.
+- **PWM**: `computePwmTiming(timerClockHz, cfg)` проверяет достижимость,
+  16-битные пределы PSC/ARR и допуск частоты до записи регистров;
+  `pwmDutyCcr()` защищает CCR от переполнения. `getTimerClock()` учитывает
+  правило ×2 для APB-таймеров (F4 выбирает APB1/APB2 по экземпляру таймера).
+- **TMP100 (`sensor.tmp100`)**: биты разрешения R1:R0 в разрядах 6:5 —
+  `0x00/0x20/0x40/0x60` для 9/10/11/12 бит; температура декодируется как
+  знаковое левое выравнивание `raw / 2^(16-res)` с масштабом
+  `*1000 / 2^(res-8)` м°C (500/250/125/62.5 м°C на шаг); неверное
+  разрешение возвращает `InvalidArg`.
+
+### Минимальный сценарий W5500 (`driver.w5500`)
+
+`W5500<Bus, Cs>` принимает `SpiDeviceTransaction<Bus, Cs>` и проверяет статус
+каждого доступа к регистрам: `version()` (ожидает `0x04`), `init()`
+(последовательность VERSIONR и общих регистров), `linkUp()` (бит 0 PHYCFGR),
+`waitLink(loops)` (`Timeout`, если link не поднялся), а также `phyConfig()`.
+Ошибки SPI возвращаются как `Status::BusError`/`Timeout`/`InvalidArg`, а не
+игнорируются. Офлайн-сценарий проверяется `tests/host/test_w5500.cpp`
+(версия/init, link-up, таймаут и ошибка шины). Прошивка выполняет сценарий
+version -> init -> waitLink; реальный кабель, переговоры PHY и двусторонний
+обмен остаются за `HIL-NET`.

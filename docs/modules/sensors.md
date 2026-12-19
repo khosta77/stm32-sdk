@@ -59,10 +59,12 @@ Page-aligned writes, sector-aligned erases. `chipErase()` is slow (seconds);
 prefer per-sector erase when possible.
 
 Existing implementation: `sensor.w25q32`
-(`template <driver::ISpi SpiDriver, driver::IGpioPin GpioDriver> class W25q32`).
-Device geometry / identity constants are non-template, in `sensor::W25q32Spec`
-(`CAPACITY`, `SECTOR_SIZE`, `PAGE_SIZE`, `JEDEC_W25Q32JV`), so user code can name
-them without spelling out the bus/CS template arguments.
+(`template <driver::IConfigurableSpi SpiDriver, driver::IGpioPin GpioDriver> class W25q32`),
+constructed with a `driver::SpiDeviceTransaction<SpiDriver, GpioDriver>` so
+command and data share one CS/lock transaction. Device geometry / identity
+constants are non-template, in `sensor::W25q32Spec` (`CAPACITY`,
+`SECTOR_SIZE`, `PAGE_SIZE`, `JEDEC_W25Q32JV`), so user code can name them
+without spelling out the bus/CS template arguments.
 
 ## `IImu` — `sensor.imu`
 

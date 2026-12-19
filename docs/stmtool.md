@@ -121,14 +121,15 @@ hardware. Exit code is non-zero if any test fails.
 ### `stmtool flash`
 
 ```bash
-stmtool flash [--tool <tool>] [--verify] [--erase]
+stmtool flash [--tool <tool>] [--probe <serial>] [--verify] [--erase] [--project P] [--app A]
 ```
 
 Flash the firmware binary onto the connected board.
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--tool` | `stlink` | Programmer (`stlink`, `jlink`, etc., depending on what's installed) |
+| `--tool` | `stlink` | Programmer (`stlink` is the supported backend) |
+| `--probe` | required | Explicit physical ST-Link probe serial (also passed to `st-flash --serial`) |
 | `--verify` | off | Read back and verify after writing. `st-flash` (the `stlink` backend) always verifies every write, so this is implicit there. |
 | `--erase` | off | Mass-erase before writing |
 
@@ -216,8 +217,18 @@ version is requested.
   QEMU ELF, publishes `out/.../qemu/<model>/` and runs the project profile
   (`qemu/<model>.toml`). Exit codes: 0 pass, 1 test failure, 2 timeout,
   3 infrastructure/profile error.
-- `stmtool flash [--project P] [--app A]` uses the firmware manifest (BIN,
-  address, SHA-256 check); legacy `out/*.bin` is still supported.
+- `stmtool flash [--project P] [--app A] --probe <serial>` uses the firmware
+  manifest (BIN, address, board/chip, SHA-256 check) and rejects tampered BIN,
+  wrong memory-map address, QEMU artifacts and ambiguous hardware sets; legacy
+  `out/*.bin` is still supported. `--probe` is required and passed as
+  `st-flash --serial <serial>`.
+- `stmtool mcp serve [--root DIR] [--allow-write]` speaks line-delimited
+  JSON-RPC on stdout only: build/boot/QEMU/programmer output goes to stderr.
+  `stmtool_build` supports a real `timeout_s` that terminates the child process
+  without publishing a new artifact and releases boot/lock files;
+  `stmtool_validate` checks manifests, Kconfig compatibility, chip/board catalog
+  and the actually resolved `[sdk].version` revision; flash requires explicit
+  `probe` and strict boolean `confirm=true`.
 - `stmtool mcp serve [--root PATH] [--allow-write]` exposes list/describe/
   validate/doctor/build/flash-plan/flash over JSON-RPC stdio; read-only by
   default, flash requires `--allow-write` and `confirm=true`.

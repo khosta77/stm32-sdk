@@ -14,6 +14,34 @@ upgrade deliberately.
 5. Flash to hardware and verify the smoke-test for your scenario.
 6. Merge back once green.
 
+## Unreleased: review fixes
+
+- **Breaking: `W25q32` / `W5500` construction.** Both sensors/drivers now accept
+  a `driver::SpiDeviceTransaction<Bus, Cs>` (which owns CS, lock and device SPI
+  config) instead of separate bus/CS references. Create a `SpiBusLock` and
+  `SpiDeviceTransaction` per device on a shared bus; command and data stay in
+  one CS transaction. `MockSpi` now also provides `configure()`.
+- **Breaking: `stmtool flash` requires `--probe <serial>`** (MCP flash/flash_plan
+  also require `probe` and strict boolean `confirm=true`). The plan validates
+  manifest hashes, board/chip, memory-map address and selected BIN; execution
+  re-checks the BIN hash and passes `st-flash --serial`.
+- **Corrected behaviour:** TMP100 resolution bits/scaling for 9–12 bits;
+  G0 I2C timing is computed from PCLK and rejects unsupported modes, uses
+  repeated START for register reads and recovers after errors; G0 SPI uses
+  byte-wide DR access with FRXTH=1; G0 ADC applies validated resolution/sample
+  settings and reports ADRDY timeout; F4/G0 PWM validate timer clock,
+  frequency reachability and counter limits; G0 flash reads error flags before
+  W1C clearing and selects bank/page for dual/swapped banks.
+- **Boot layout:** SDK CMake accepts `STM32_APP_OFFSET`/`STM32_APP_SIZE`; G0
+  projects with `[boot] enabled = true` link apps at `0x08008000` (app-a) and
+  the bootloader in its 32 KiB region. `stmtool boot` uses project-level
+  `.config` and includes layout/config in the cache key. MCUboot v2.5.0 was
+  inspected; CMSIS-only STM32G0 port remains an external blocker.
+- **MCP:** build/QEMU/programmer output goes to stderr (stdout is JSON-RPC only);
+  `stmtool_build` timeout kills the child process without publishing;
+  `stmtool_validate` checks Kconfig compatibility, chip/board catalog and the
+  actually resolved SDK revision.
+
 ## New in v0.2.4
 
 v0.2.4 is a **breaking** release. It contains no new firmware functionality --

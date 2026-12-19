@@ -12,13 +12,19 @@ ADC/PWM measurements on real signals remain hardware checks (`HIL-PER`).
 - G0 stand wiring: potentiometer PA4 (ADC_IN4), LED0 PA5 (TIM2_CH1 AF2),
   LED1 PC7 (TIM3_CH2 AF1); F4 stand wiring uses USART2 PA2/PA3 and Discovery
   LEDs.
-- Application-level command scenario over UART is shared with the example
-  group (`examples/printer`) and checked in QEMU (`netduinoplus2`) through
-  `qemu/netduinoplus2.toml`.
+- Portable controller behavior: read ADC channel 4, map 0..4095 to 0..100 %
+  duty and configure 1 kHz PWM through `driver::stm32g0::{Adc,Pwm}` or
+  `driver::stm32f4::{Adc,Pwm}`. G0 binds PA4 (potentiometer) and PA5
+  (TIM2_CH1 LED0); F4 binds ADC1 channel 4 and PD12 (TIM4_CH1).
+- The application scenario is checked on host with
+  `tests/host/test_stand_controller.cpp` (ADC->PWM mapping boundaries
+  0/2048/4095, timeout and invalid channel handling). The former public
+  template for this demo was removed from the catalog in v0.3; add the
+  controller to a project created from `--template blink` or use the host test
+  as the integration reference. The QEMU network demo remains
+  `examples/printer` display.
 
 ```bash
-stmtool project create stand-f4 --chip STM32F407VG --template blink
-stmtool project create stand-g0 --chip STM32G0B1CC --template blink
 cd examples/printer/src/projects/display && stmtool qemu
 ```
 

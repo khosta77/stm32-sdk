@@ -455,7 +455,7 @@ const uint32_t reference = soft.compute({data, len});
 - `SoftCrc` is CMSIS-free, `constexpr` and bitwise (8 steps per byte, zero
   `.rodata`), so it also runs on the host, inside `consteval`, and on chips
   without a CRC block. It is covered by `tests/host/test_crc.cpp`; the hardware
-  path is checked against it on the board by the `f4/unit-test-demo` template.
+  path is checked against it on the board by the `unit-test-demo` template.
 
 ## CircularBuffer — `driver.circular_buffer`
 
@@ -479,3 +479,71 @@ CircularBuffer<uint8_t, 256> fifo;  // N must be a power of two
   actually transferred (bounded by free space / available data).
 - `size()`, `free_space()`, `empty()`, `full()`, `capacity()` query the state.
   All are `[[nodiscard]]`.
+
+## Shared SPI transactions — `driver.spi_transaction`
+
+```cpp
+import driver.spi_transaction;
+
+driver::SpiBusLock lock;
+driver::SpiDeviceTransaction<driver::stm32f4::Spi, driver::stm32f4::GpioPin>
+    flashBus{spi, flashCs, lock, flashCfg};
+sensor::W25q32<driver::stm32f4::Spi, driver::stm32f4::GpioPin> flash{
+    flashBus,
+    {.expectedJedecId = sensor::W25q32Spec::JEDEC_W25Q32JV,
+     .busyPollLoops = 5000000U}
+};
+```
+
+`SpiDeviceTransaction` owns CS and a non-blocking `SpiBusLock`.
+`SpiDeviceTransaction::Session` (`begin()`/`end()`, RAII destructor) acquires the
+lock, applies the device `SpiConfig`, drives CS low and always deselects CS and
+releases the lock on error/early return. Active `write`/`read`/`transfer` stay
+in that one transaction; another device gets `Status::Busy` until it ends.
+One-shot `transfer`/`write`/`read` remain available. `W25q32` and `W5500`
+(including `linkUp()`/`waitLink()` PHY status) take the transaction object.
+Both F4 and G0 `Spi` provide `configure(const SpiConfig&)` and `config()`.
+
+## G0 drivers — `driver.stm32g0.*`
+
+- **SPI**: 8-bit data uses byte-wide `DR` access (`reg::get8`/`write8`) with
+  `SPI_CR2_FRXTH=1` and DS=8-bit (RM0444); TXE/RXNE waits check OVR/MODF/
+  CRCERR/FRE → `Status::BusError`, timeouts return `Status::Timeout`, OVR is
+  cleared by DR then SR read.
+- **I2C**: `computeI2cTiming(pclkHz, cfg)` is the frequency contract
+  (Standard 100 kHz / Fast 400 kHz, PRESC/SCLH/SCLL/SDADEL/SCLDEL, achieved Hz
+  within 5 %); `I2c::configured()`, `achievedClockHz()`, `timing()` expose it.
+  Unsupported speed/mode or too-low PCLK returns `InvalidArg`/disabled
+  controller. NBYTES is limited to 255; `readReg` uses repeated START; NACK,
+  bus error, arbitration loss, overrun and timeout recover the controller
+  (`PE`/`SWRST`, clear ICR flags, restore TIMINGR/PE).
+- **ADC**: `adcResolutionCode()` and `g0AdcSampleCode()` validate 12/10/8/6-bit
+  and sampling code 0..79 cycles (larger → `InvalidArg`); the driver applies
+  CFGR1.RES and SMPR.SMP1, returns `InvalidArg` for bad config and `Timeout`
+  when ADRDY/READY does not arrive.
+- **Internal flash**: `InternalFlash::eraseSector()` reads
+  `FLASH_OPTR_DUAL_BANK`/`nSWAP_BANK`, uses `flash_ops::g0b1PageForIndex` to
+  select bank (`BKER`) and page number (`PNB`), and returns `HardwareError`
+  from SR flags read before W1C clearing. Range/addressing logic is covered by
+  `tests/host/test_flash_ops.cpp`; a hardware trial writes/reads the last page
+  of the `storage` region and compares readback.
+- **PWM**: `computePwmTiming(timerClockHz, cfg)` checks reachability, 16-bit
+  PSC/ARR limits and frequency tolerance before writing registers;
+  `pwmDutyCcr()` prevents CCR overflow. `getTimerClock()` accounts for the APB
+  timer ×2 rule (F4 selects APB1/APB2 by timer instance).
+- **TMP100 (`sensor.tmp100`)**: resolution R1:R0 bits 6:5 are
+  `0x00/0x20/0x40/0x60` for 9/10/11/12 bits; temperature decodes as signed
+  left-justified `raw / 2^(16-res)` with scale `*1000 / 2^(res-8)` m°C
+  (500/250/125/62.5 m°C per step); invalid resolution returns `InvalidArg`.
+
+### W5500 minimal scenario (`driver.w5500`)
+
+`W5500<Bus, Cs>` takes `SpiDeviceTransaction<Bus, Cs>` and validates status on
+every register access: `version()` (expects `0x04`), `init()` (VERSIONR and
+common register sequence), `linkUp()` (PHYCFGR bit 0), `waitLink(loops)`
+(`Timeout` when link stays down), plus `phyConfig()`. All calls return
+`Status::BusError`/`Timeout`/`InvalidArg` instead of ignoring failed SPI
+transfers. The offline scenario is checked by
+`tests/host/test_w5500.cpp` (version/init, link-up, timeout and bus error).
+A firmware scenario follows version -> init -> waitLink; real cable link, PHY
+negotiation and duplex traffic remain `HIL-NET`.

@@ -2,7 +2,9 @@
 
 Стенд HIL запускает тестовые прошивки на реальных платах. Всё, что
 проверяется без платы — валидация профилей, разбор RTT и отчёты — входит в
-хостовые тесты.
+хостовые тесты. Офлайн-интеграционные тесты OpenOCD используют управляемый
+процесс и TCP-сервер; фактическая совместимость с пробником и SWD отмечается
+для HIL-прогона на плате.
 
 ## Профиль стенда
 
@@ -17,8 +19,14 @@ board = "f4-discovery"
 revision = "rev-C"
 target = "STM32F407VG"
 probe = "stlink"
+interface_cfg = "interface/stlink.cfg"
+transport = "hla_swd"
+target_cfg = "target/stm32f4x.cfg"
 probe_serial = "066EFF495750724967204239"
 swd_speed_khz = 4000
+rtt_address = 0x20000000
+rtt_size = 0x20000
+rtt_channel = 0
 
 [uarts.console]
 device = "/dev/cu.usbmodemF4"
@@ -30,6 +38,13 @@ device = "/loopback/USART2"
 baud = 115200
 role = "loopback"
 fixture = "PA2-PA3 jumper"
+
+[uart_test]
+mode = "loopback"
+role = "loopback"
+
+[checks]
+required = ["hsi16", "hse-pll168", "uart-echo"]
 
 [timeouts]
 flash_s = 30
@@ -45,9 +60,20 @@ notes = "PA2 TX wired to PA3 RX"
 
 - `profile.target` — точный МК; `board` и `revision` идентифицируют плату.
   `probe_serial` выбирает программатор при нескольких подключённых.
+  `probe`, `interface_cfg`, `transport`, `target_cfg` и `swd_speed_khz` явно
+  задают backend адаптера OpenOCD, транспорт SWD, target-скрипт и скорость
+  (F407: `target/stm32f4x.cfg`; G0: `target/stm32g0x.cfg`). Сама проверка
+  наличия пробника выполняется запуском OpenOCD; `adapter list` перечисляет
+  только встроенные драйверы и не используется как список пробников.
 - `uarts.<роль>` фиксирует устройство, baud и оснастку; роли: `console`
-  (USART1 на G0 через FT232RL) и `loopback`. Отсутствие нужной роли —
+  (USART1 на G0 через FT232RL J301) и `loopback`. Отсутствие нужной роли —
   инфраструктурная ошибка, а не провал теста.
+- `uart_test.mode` — `loopback` для перемычки PA2-PA3 на F407 или
+  `host-echo` для USART1 G0 через настроенный FT232RL J301 console.
+  `uart_test.role` должен существовать в `[uarts]`; корректный, искажённый
+  кадр и отсутствие ответа проверяются через офлайн-транспорт.
+- `checks.required` перечисляет обязательные check ID профиля. Поток без
+  любого обязательного события — ошибка даже при `END PASS`.
 - `timeouts` в секундах: прошивка, захват RTT, общий таймаут теста.
 - `fixture.required` — физические требования, проверяемые оператором.
 
@@ -61,8 +87,9 @@ QEMU ELF не принимается. Артефакты прогона пишу
 
 ```text
 hil-artifacts/<run-id>/
-  flash.log        # stdout/stderr адаптера
-  rtt.log          # сырые байты RTT
+  flash.log        # stdout/stderr OpenOCD при прошивке/проверке
+  openocd.log      # отдельный служебный лог RTT-сессии OpenOCD (TCP — только RTT)
+  rtt.log          # сырые байты RTT, принятые по TCP-каналу
   firmware.log     # расшифрованные строки прошивки
   result.json      # структурированный итог
   junit.xml        # отчёт CI
@@ -83,9 +110,9 @@ RTT/1 BUILD <build-id> TEST <test-id> SEQ <n> END <PASS|FAIL|ERROR>
 
 Правила:
 
-- `BUILD` идентифицирует сборку прошивки (префикс или полный SHA-256
-  манифеста). Runner ожидает один build ID на прогон; чужой или старый build
-  ID делает прогон инфраструктурной ошибкой.
+- `BUILD` идентифицирует сборку прошивки. Ожидаемый build ID обязателен:
+  `hil_build_id` манифеста должен быть встроен в ELF, а чужой или старый
+  build ID делает прогон инфраструктурной ошибкой.
 - `TEST` идентифицирует тест и не меняется в пределах прогона. Смена test ID
   в одном потоке — конфликт ID.
 - `SEQ` монотонно растёт для пары build/test; дубли или перестановки
