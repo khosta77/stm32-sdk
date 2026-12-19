@@ -60,16 +60,8 @@ jobs:
         with:
           python-version: '3.13'
 
-      # Companion-branch convention: coupled SDK+tool changes use the SAME
-      # branch name in both repositories. CI prefers the matching stmtool
-      # branch and falls back to master, so a paired PR is green before the
-      # tool side merges (and self-heals to master after its branch is
-      # deleted).
-      - name: Install stmtool
-        run: |
-          REF="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
-          pip install "git+https://github.com/khosta77/stmtool.git@${REF}" \
-            || pip install "git+https://github.com/khosta77/stmtool.git"
+      - name: Install pinned stmtool
+        uses: ./.github/actions/install-stmtool
 
       - name: Create project
         run: |
@@ -115,12 +107,8 @@ jobs:
         with:
           python-version: '3.13'
 
-      # Same companion-branch convention as the build job above.
-      - name: Install stmtool
-        run: |
-          REF="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
-          pip install "git+https://github.com/khosta77/stmtool.git@${REF}" \
-            || pip install "git+https://github.com/khosta77/stmtool.git"
+      - name: Install pinned stmtool
+        uses: ./.github/actions/install-stmtool
 
       - name: Host unit tests
         run: stmtool test
@@ -219,35 +207,109 @@ jobs:
           load: true
           cache-from: type=gha
 
-      - name: Build F407 HIL ELF
+      - name: Build F407 and G0 HIL ELFs
         run: |
-          docker run --rm -v "$PWD:/sdk-repo" -w /sdk-repo stm32-sdk-build:ci \
-            sh -c 'cmake -G Ninja -S tests/hil/firmware/f407-discovery -B tests/hil/firmware/f407-discovery/build -DSTM32_CHIP=STM32F407VG -DSTM32_SDK=/sdk-repo/sdk && cmake --build tests/hil/firmware/f407-discovery/build'
+          for spec in "f407-discovery STM32F407VG" "g0-board STM32G0B1CC"; do
+            set -- $spec
+            dir="tests/hil/firmware/$1"
+            docker run --rm -v "$PWD:/sdk-repo" -w /sdk-repo stm32-sdk-build:ci \
+              sh -c "cmake -G Ninja -S $dir -B $dir/build -DSTM32_CHIP=$2 -DSTM32_SDK=/sdk-repo/sdk && cmake --build $dir/build"
+          done
 
-      - name: Verify RTT control block is in RAM
+      - name: Verify RTT control block is in RAM and build IDs
         run: |
-          docker run --rm -v "$PWD:/sdk-repo" -w /sdk-repo stm32-sdk-build:ci \
-            sh -c "arm-none-eabi-readelf -sW tests/hil/firmware/f407-discovery/build/f407_hil.elf | grep _SEGGER_RTT"
-          docker run --rm -v "$PWD:/sdk-repo" -w /sdk-repo stm32-sdk-build:ci \
-            sh -c "arm-none-eabi-readelf -sW tests/hil/firmware/f407-discovery/build/f407_hil.elf | grep _SEGGER_RTT | grep -q ' 2000'"
+          for dir in tests/hil/firmware/f407-discovery tests/hil/firmware/g0-board; do
+            elf="$(find "$dir/build" -maxdepth 1 -name '*.elf' | head -1)"
+            test -n "$elf"
+            docker run --rm -v "$PWD:/sdk-repo" -w /sdk-repo stm32-sdk-build:ci \
+              sh -c "arm-none-eabi-readelf -sW $elf | grep _SEGGER_RTT | grep -q ' 2000'"
+            test -s "$dir/build/hil_build_id.txt"
+            build_id="$(cat "$dir/build/hil_build_id.txt")"
+            grep -a -q "$build_id" "$elf"
+          done
+
+      - name: Create hardware manifests tied to built ELFs
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          specs = [
+              ("tests/hil/firmware/f407-discovery", "f407-hil", "f4-discovery", "STM32F407VG", "0x08000000"),
+              ("tests/hil/firmware/g0-board", "g0-hil", "stm32g0-dev-board", "STM32G0B1CC", "0x08000000"),
+          ]
+          for directory, project, board, chip, load_address in specs:
+              build = Path(directory) / "build"
+              elf = next(build.glob("*.elf"))
+              build_id = (build / "hil_build_id.txt").read_text().strip()
+              payload = elf.read_bytes()
+              assert build_id.encode() in payload, (elf, build_id)
+              manifest = {
+                  "format": "stmtool-artifact-v1",
+                  "kind": "firmware",
+                  "project": project,
+                  "app": "app",
+                  "board": board,
+                  "chip": chip,
+                  "load_address": load_address,
+                  "hil_build_id": build_id,
+                  "artifacts": {
+                      "elf": {
+                          "path": elf.name,
+                          "sha256": hashlib.sha256(payload).hexdigest(),
+                          "size": len(payload),
+                      }
+                  },
+              }
+              (build / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          PY
 
       - name: HIL host tests and fixture runs
         run: |
           python3 -m unittest discover -s tests/hil
-          python3 tests/hil/runner.py --profile tests/hil/profiles/f4-discovery.toml \
-            --firmware tests/hil/firmware/f407-discovery/build/f407_hil.elf \
-            --fixture tests/hil/fixtures/rtt/success.log --build-id a1b2c3d4 \
-            --test-id hil-suite --artifacts hil-artifacts/success
-          python3 tests/hil/runner.py --profile tests/hil/profiles/f4-discovery.toml \
-            --firmware tests/hil/firmware/f407-discovery/build/f407_hil.elf \
-            --fixture tests/hil/fixtures/rtt/error.log --build-id a1b2c3d4 \
-            --artifacts hil-artifacts/error || test $? -eq 1
+          mkdir -p hil-artifacts
+          for spec in "f4-discovery f407-discovery success.log error.log" "g0-board g0-board success-g0.log error-g0.log"; do
+            set -- $spec
+            profile="$1"
+            dir="tests/hil/firmware/$2"
+            success_fixture="$3"
+            error_fixture="$4"
+            build_id="$(cat "$dir/build/hil_build_id.txt")"
+            seconfig="$(sed "s/a1b2c3d4/${build_id}/g" "tests/hil/fixtures/rtt/${success_fixture}")"
+            printf '%s\n' "$seconfig" > "hil-artifacts/${profile}-success.log"
+            python3 tests/hil/runner.py --profile "tests/hil/profiles/${profile}.toml" \
+              --manifest "$dir/build/manifest.json" \
+              --fixture "hil-artifacts/${profile}-success.log" \
+              --artifacts "hil-artifacts/${profile}/success"
+            erconfig="$(sed "s/a1b2c3d4/${build_id}/g" "tests/hil/fixtures/rtt/${error_fixture}")"
+            printf '%s\n' "$erconfig" > "hil-artifacts/${profile}-error.log"
+            python3 tests/hil/runner.py --profile "tests/hil/profiles/${profile}.toml" \
+              --manifest "$dir/build/manifest.json" \
+              --fixture "hil-artifacts/${profile}-error.log" \
+              --artifacts "hil-artifacts/${profile}/error" || test $? -eq 1
+          done
+
+      - name: Upload HIL manifests and artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hil-offline-artifacts
+          path: |
+            tests/hil/firmware/*/build/manifest.json
+            tests/hil/firmware/*/build/hil_build_id.txt
+            hil-artifacts/
+          if-no-files-found: error
 
   examples:
     needs: image
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - uses: docker/setup-buildx-action@v3
       - name: Load SDK image from cache
         uses: docker/build-push-action@v6
@@ -257,19 +319,65 @@ jobs:
           tags: stm32-sdk-build:ci
           load: true
           cache-from: type=gha
-      - name: Install stmtool
-        run: |
-          REF="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
-          pip install "git+https://github.com/khosta77/stmtool.git@${REF}" \
-            || pip install "git+https://github.com/khosta77/stmtool.git"
+      - name: Install pinned stmtool
+        uses: ./.github/actions/install-stmtool
       - name: Build G0 app and factory and F4 app
         env:
           STMSDK_PATH: ${{ github.workspace }}
           STMTOOL_DOCKER_IMAGE: stm32-sdk-build:ci
         run: |
-          cd examples/printer/src/projects/controller
-          stmtool build --app app
-          stmtool build --app factory
-          cd ../display
-          stmtool build --app app
-          ls ../../../out/controller/app/firmware ../../../out/controller/factory/firmware ../../../out/display/app/firmware
+          cd examples/printer
+          stmtool build --project controller --app app
+          stmtool build --project controller --app factory
+          stmtool build --project display --app app
+
+      - name: Verify artifact provenance
+        working-directory: examples/printer
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path("out")
+          expected = {
+              ("controller", "app"): ("STM32G0B1CC", "stm32g0-dev-board"),
+              ("controller", "factory"): ("STM32G0B1CC", "stm32g0-dev-board"),
+              ("display", "app"): ("STM32F407VG", "f4-discovery"),
+          }
+          hashes = {}
+          for (project, app), (chip, board) in expected.items():
+              firmware = root / project / app / "firmware"
+              manifest = json.loads((firmware / "manifest.json").read_text())
+              assert manifest["project"] == project, manifest
+              assert manifest["app"] == app, manifest
+              assert manifest["chip"] == chip, manifest
+              assert manifest["board"] == board, manifest
+              assert manifest["sdk_sha"] == os.environ["SDK_SHA"], manifest
+              for name in ("elf", "bin", "map"):
+                  entry = manifest["artifacts"][name]
+                  path = firmware / entry["path"]
+                  assert path.is_file(), path
+                  digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                  assert digest == entry["sha256"], path
+              hashes[(project, app)] = manifest["artifacts"]["bin"]["sha256"]
+
+          assert hashes[("controller", "app")] != hashes[("controller", "factory")]
+          app_map = (root / "controller" / "app" / "firmware" / "firmware.map").read_text()
+          factory_map = (
+              root / "controller" / "factory" / "firmware" / "firmware.map"
+          ).read_text()
+          assert "app/app/main.cpp.obj" in app_map
+          assert "app/factory/main.cpp.obj" in factory_map
+          assert "app/factory/main.cpp.obj" not in app_map
+          app_bin = (root / "controller" / "app" / "firmware" / "firmware.bin").read_bytes()
+          factory_bin = (
+              root / "controller" / "factory" / "firmware" / "firmware.bin"
+          ).read_bytes()
+          assert b"FACTORY SELF-TEST PASS" in factory_bin
+          assert b"FACTORY SELF-TEST PASS" not in app_bin
+          print("sdk revision:", os.environ["SDK_SHA"])
+          print("stmtool revision:", os.environ["STMTOOL_SHA"])
+          print("artifact provenance OK:", sorted(hashes))
+          PY

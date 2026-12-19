@@ -1,0 +1,30 @@
+name: Install pinned stmtool
+description: Install the companion-branch stmtool at a fixed revision and record both SHAs
+inputs:
+  repository:
+    description: Git URL of the stmtool repository
+    required: false
+    default: https://github.com/khosta77/stmtool.git
+runs:
+  using: composite
+  steps:
+    - name: Resolve and install stmtool revision
+      shell: bash
+      run: |
+        set -euo pipefail
+        REF="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+        REPO="${{ inputs.repository }}"
+        SHA="$(git ls-remote "$REPO" "refs/heads/$REF" | awk '{print $1}')"
+        if [ -z "$SHA" ]; then
+          SHA="$(git ls-remote "$REPO" refs/heads/master | awk '{print $1}')"
+        fi
+        if [ -z "$SHA" ]; then
+          echo "cannot resolve stmtool revision for branch $REF or master" >&2
+          exit 1
+        fi
+        SDK_SHA="$(git rev-parse HEAD)"
+        echo "STMTOOL_SHA=$SHA" >> "$GITHUB_ENV"
+        echo "SDK_SHA=$SDK_SHA" >> "$GITHUB_ENV"
+        echo "stmtool revision: $SHA (branch $REF)"
+        echo "sdk revision: $SDK_SHA"
+        python -m pip install "git+${REPO}@${SHA}"
