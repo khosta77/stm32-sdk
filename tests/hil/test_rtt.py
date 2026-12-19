@@ -101,6 +101,31 @@ class RttParserTests(unittest.TestCase):
         )
         self.assertEqual(malformed.status, "error")
 
+    def test_button_event_fixture_format(self) -> None:
+        fixtures = Path(__file__).parent / "fixtures" / "rtt"
+        text = (fixtures / "button-events.log").read_text()
+        parser = rtt.RttStreamParser()
+        parser.feed(text.encode("utf-8"))
+        parser.finish()
+        self.assertEqual(parser.state.malformed, [])
+        events = parser.events
+        self.assertEqual(events[0].kind, "START")
+        self.assertEqual(events[0].test, "hil-button")
+        self.assertTrue(all(e.kind == "INFO" for e in events[1:]))
+        messages = [e.message for e in events[1:]]
+        self.assertIn("EVENT HEARTBEAT count=0", messages)
+        self.assertEqual(
+            [m for m in messages if m and m.startswith("EVENT BUTTON_PRESS")],
+            [
+                "EVENT BUTTON_PRESS count=1",
+                "EVENT BUTTON_PRESS count=2",
+                "EVENT BUTTON_PRESS count=3",
+            ],
+        )
+        seqs = [e.seq for e in events]
+        self.assertEqual(seqs, sorted(seqs))
+        self.assertEqual(len(seqs), len(set(seqs)))
+
     def test_reports_json_and_junit_match(self) -> None:
         log = "RTT/1 BUILD b1 TEST t1 SEQ 1 START\nRTT/1 BUILD b1 TEST t1 SEQ 2 RESULT FAIL c1\nRTT/1 BUILD b1 TEST t1 SEQ 3 END FAIL\n"
         result = rtt.evaluate_text(log)

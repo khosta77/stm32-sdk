@@ -1,0 +1,7 @@
+boot: f407 button hil firmware starting
+RTT/1 BUILD a1b2c3d4 TEST hil-button SEQ 1 START
+RTT/1 BUILD a1b2c3d4 TEST hil-button SEQ 2 INFO EVENT HEARTBEAT count=0
+RTT/1 BUILD a1b2c3d4 TEST hil-button SEQ 3 INFO EVENT BUTTON_PRESS count=1
+RTT/1 BUILD a1b2c3d4 TEST hil-button SEQ 4 INFO EVENT HEARTBEAT count=1
+RTT/1 BUILD a1b2c3d4 TEST hil-button SEQ 5 INFO EVENT BUTTON_PRESS count=2
+RTT/1 BUILD a1b2c3d4 TEST hil-button SEQ 6 INFO EVENT BUTTON_PRESS count=3
