@@ -52,7 +52,7 @@ GpioPin g_rx{
     gpio<{
         .pin = 3,
         .mode = PinMode::AlternateFunction,
-        .pull = PullMode::None,
+        .pull = PullMode::PullUp,
         .speed = OutputSpeed::VeryHigh,
         .type = OutputType::PushPull,
         .af = 7,
@@ -165,9 +165,12 @@ bool runUartLoopback(testing::hil::RttEventSink &sink) {
   (void) g_uart.write(std::span<const uint8_t>{pattern, sizeof(pattern)});
   uint8_t received[16]{};
   size_t got = 0;
-  for (uint32_t attempt = 0; attempt < 4 && got < sizeof(received); ++attempt) {
-    got +=
-        g_uart.read(std::span<uint8_t>{received + got, sizeof(received) - got});
+  while (got < sizeof(received)) {
+    const size_t count = g_uart.read(std::span{received}.subspan(got));
+    if (count == 0) {
+      break;
+    }
+    got += count;
   }
   const testing::hil::UartOutcome outcome = testing::hil::evaluateUartLoopback(
       std::span<const uint8_t>{pattern, sizeof(pattern)},
@@ -179,8 +182,15 @@ bool runUartLoopback(testing::hil::RttEventSink &sink) {
       HIL_BUILD_ID,
       "hil-suite",
       testing::hil::uartOutcomeStatus(outcome),
-      testing::hil::uartOutcomeCheckId(outcome)
+      "uart-echo"
   );
+  if (!ok) {
+    (void) sink.info(
+        HIL_BUILD_ID,
+        "hil-suite",
+        testing::hil::uartOutcomeCheckId(outcome)
+    );
+  }
   return ok;
 }
 
