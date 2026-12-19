@@ -31,6 +31,25 @@ class RunnerTests(unittest.TestCase):
             profile = runner.load_profile(HERE / "profiles" / name)
             self.assertTrue(profile.target.startswith("STM32"))
 
+    def test_f407_profile_requires_crc_checks(self) -> None:
+        try:
+            import tomllib
+        except ModuleNotFoundError:  # pragma: no cover - Python < 3.11
+            import tomli as tomllib
+
+        profile = tomllib.loads(
+            (HERE / "profiles" / "f4-discovery.toml").read_text()
+        )
+        required = profile["checks"]["required"]
+        for check in (
+            "crc-check-value",
+            "crc-software-match",
+            "crc-stream-chunks",
+        ):
+            self.assertIn(check, required)
+        g0 = tomllib.loads((HERE / "profiles" / "g0-board.toml").read_text())
+        self.assertNotIn("crc-check-value", g0["checks"]["required"])
+
     def test_fixture_success_and_error_pipeline(self) -> None:
         fixtures = HERE / "fixtures" / "rtt"
         ok = runner.run_fixture(

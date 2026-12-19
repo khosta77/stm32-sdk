@@ -4,7 +4,7 @@
 - `rtt.py` — RTT/1 stream parser and JSON/JUnit reports.
 - `swd.py` — OpenOCD adapter (probe by serial, flash/verify, bounded RTT capture, cleanup; injectable for host tests).
 - `runner.py` — local/CI pipeline: fixture runs without boards, physical runs through `swd.OpenOcdAdapter`.
-- `firmware/f407-discovery/` — F407 HIL ELF (RTT control block, HSI/PLL168 clock checks, USART2 loopback).
+- `firmware/f407-discovery/` — F407 HIL ELF (RTT control block, HSI/PLL168 clock checks, hardware CRC check value/software comparison/chunked streaming, USART2 loopback).
 - `fixtures/rtt/` — recorded success/error/timeout logs.
 
 ```bash

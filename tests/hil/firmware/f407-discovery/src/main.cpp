@@ -2,15 +2,19 @@
 #include <cstdint>
 #include <span>
 #include "cmsis/stm32f4xx.h"
+#include "testing/crc_checks.hpp"
 #include "testing/hil_clock.hpp"
 #include "testing/hil_rtt.hpp"
 #include "testing/hil_uart_check.hpp"
 
 import driver.types;
+import driver.crc;
 import driver.gpio;
+import driver.soft_crc;
 import driver.uart;
 import driver.reg;
 import driver.stm32f4.clock;
+import driver.stm32f4.crc;
 import driver.stm32f4.gpio;
 import driver.stm32f4.uart;
 
@@ -21,9 +25,11 @@ using driver::OutputType;
 using driver::Parity;
 using driver::PinMode;
 using driver::PullMode;
+using driver::SoftCrc;
 using driver::StopBits;
 using driver::uart;
 using driver::UartConfig;
+using driver::stm32f4::Crc;
 using driver::stm32f4::GpioPin;
 using driver::stm32f4::Uart;
 
@@ -60,6 +66,8 @@ GpioPin g_rx{
 };
 
 Uart<256, 256> g_uart{*USART2, USART2_IRQn, kUartConfig};
+SoftCrc g_softwareCrc;
+Crc g_hardwareCrc{*CRC};
 
 bool configureHsi16() {
   driver::reg::modify(RCC->CFGR, RCC_CFGR_SW, 0U);
@@ -157,6 +165,35 @@ bool emitClock(
   return ok && verdict.ok;
 }
 
+bool runCrcChecks(testing::hil::RttEventSink &sink) {
+  const bool check_ok =
+      testing::crc_checks::matchesStandardCheckValue(g_hardwareCrc);
+  (void) sink.result(
+      HIL_BUILD_ID,
+      "hil-suite",
+      check_ok ? "PASS" : "FAIL",
+      "crc-check-value"
+  );
+  const bool software_ok = testing::crc_checks::matchesSoftwareOnLengths(
+      g_hardwareCrc,
+      g_softwareCrc
+  );
+  (void) sink.result(
+      HIL_BUILD_ID,
+      "hil-suite",
+      software_ok ? "PASS" : "FAIL",
+      "crc-software-match"
+  );
+  const bool chunks_ok = testing::crc_checks::streamsInChunks(g_hardwareCrc);
+  (void) sink.result(
+      HIL_BUILD_ID,
+      "hil-suite",
+      chunks_ok ? "PASS" : "FAIL",
+      "crc-stream-chunks"
+  );
+  return check_ok && software_ok && chunks_ok;
+}
+
 bool runUartLoopback(testing::hil::RttEventSink &sink) {
   uint8_t pattern[16];
   for (size_t i = 0; i < sizeof(pattern); ++i) {
@@ -223,8 +260,9 @@ int main() {
       makeReport("hse-pll168", 168000000U, pll_ok);
   const bool pll_pass = emitClock(sink, pll, evidence, sizeof(evidence));
 
+  const bool crc_pass = runCrcChecks(sink);
   const bool uart_pass = runUartLoopback(sink);
-  const bool all_ok = hsi_pass && pll_pass && uart_pass;
+  const bool all_ok = hsi_pass && pll_pass && crc_pass && uart_pass;
   (void) sink.end(HIL_BUILD_ID, "hil-suite", all_ok ? "PASS" : "FAIL");
   for (;;) {
     __NOP();

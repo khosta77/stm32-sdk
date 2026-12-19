@@ -26,3 +26,6 @@ test_s = 60
 [fixture]
 required = ["SWD", "USART2 loopback jumper"]
 notes = "PA2 TX wired to PA3 RX"
+
+[checks]
+required = ["crc-check-value", "crc-software-match", "crc-stream-chunks"]

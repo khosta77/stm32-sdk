@@ -26,8 +26,38 @@ class RttParserTests(unittest.TestCase):
             (fixtures / "success.log").read_text(), expected_build="a1b2c3d4"
         )
         self.assertEqual(result.status, "pass")
-        self.assertEqual(len(result.checks), 2)
+        checks = {check.check_id for check in result.checks}
+        self.assertTrue(
+            {
+                "crc-check-value",
+                "crc-software-match",
+                "crc-stream-chunks",
+            }.issubset(checks)
+        )
         self.assertIn("boot: hil firmware starting", result.firmware_log)
+
+    def test_f4_fixture_requires_crc_checks(self) -> None:
+        fixtures = Path(__file__).parent / "fixtures" / "rtt"
+        required = (
+            "crc-check-value",
+            "crc-software-match",
+            "crc-stream-chunks",
+        )
+        text = (fixtures / "success.log").read_text()
+        ok = rtt.evaluate_text(
+            text, expected_build="a1b2c3d4", required_checks=required
+        )
+        self.assertEqual(ok.status, "pass")
+        missing_text = "\n".join(
+            line for line in text.splitlines() if "crc-software-match" not in line
+        ) + "\n"
+        missing = rtt.evaluate_text(
+            missing_text, expected_build="a1b2c3d4", required_checks=required
+        )
+        self.assertEqual(missing.status, "error")
+        self.assertIn(
+            "missing required check: crc-software-match", missing.errors
+        )
 
     def test_fixture_error_and_timeout(self) -> None:
         fixtures = Path(__file__).parent / "fixtures" / "rtt"
