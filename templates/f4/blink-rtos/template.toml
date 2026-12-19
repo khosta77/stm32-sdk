@@ -1,0 +1,5 @@
+[template]
+name = "blink-rtos"
+description = "FreeRTOS LED blink with tasks"
+category = "freertos"
+families = ["stm32f4"]

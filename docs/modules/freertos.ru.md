@@ -1,8 +1,8 @@
 # FreeRTOS-обёртки
 
 FreeRTOS подключается опционально: включите `STM32_USE_FREERTOS` в проектном
-`.config` (в `defconfig` каждого шаблона из `templates/freertos/` он уже
-включён). С FreeRTOS SDK предоставляет RAII-обёртки
+`.config` (в `defconfig` шаблона `templates/f4/blink-rtos` он уже включён).
+С FreeRTOS SDK предоставляет RAII-обёртки
 в `sdk/rtos/include/rtos/rtos.hpp`.
 
 ## Конфигурация
@@ -57,9 +57,9 @@ sem.takeFromIsr(&hpw);           // из ISR
 ```
 
 Не вызывайте FreeRTOS API **до** `vTaskStartScheduler()` — операции с
-мьютексами / семафорами иначе зависают. Мы наступили на это при разработке
-шаблона `i2c-scan`; шаблон был перенесён в `bare-metal/`
-(`STM32_USE_FREERTOS` выключен в его `.config`), чтобы обойти проблему.
+мьютексами / семафорами иначе зависают. Прежний bare-metal демо-сканер
+натолкнулся на это и отключил `STM32_USE_FREERTOS` в своём `.config`, чтобы
+обойти проблему.
 
 ## Lifetime глобальных объектов
 

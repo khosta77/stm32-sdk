@@ -14,6 +14,34 @@ upgrade deliberately.
 5. Flash to hardware and verify the smoke-test for your scenario.
 6. Merge back once green.
 
+## Unreleased: review fixes
+
+- **Breaking: `W25q32` / `W5500` construction.** Both sensors/drivers now accept
+  a `driver::SpiDeviceTransaction<Bus, Cs>` (which owns CS, lock and device SPI
+  config) instead of separate bus/CS references. Create a `SpiBusLock` and
+  `SpiDeviceTransaction` per device on a shared bus; command and data stay in
+  one CS transaction. `MockSpi` now also provides `configure()`.
+- **Breaking: `stmtool flash` requires `--probe <serial>`** (MCP flash/flash_plan
+  also require `probe` and strict boolean `confirm=true`). The plan validates
+  manifest hashes, board/chip, memory-map address and selected BIN; execution
+  re-checks the BIN hash and passes `st-flash --serial`.
+- **Corrected behaviour:** TMP100 resolution bits/scaling for 9–12 bits;
+  G0 I2C timing is computed from PCLK and rejects unsupported modes, uses
+  repeated START for register reads and recovers after errors; G0 SPI uses
+  byte-wide DR access with FRXTH=1; G0 ADC applies validated resolution/sample
+  settings and reports ADRDY timeout; F4/G0 PWM validate timer clock,
+  frequency reachability and counter limits; G0 flash reads error flags before
+  W1C clearing and selects bank/page for dual/swapped banks.
+- **Boot layout:** SDK CMake accepts `STM32_APP_OFFSET`/`STM32_APP_SIZE`; G0
+  projects with `[boot] enabled = true` link apps at `0x08008000` (app-a) and
+  the bootloader in its 32 KiB region. `stmtool boot` uses project-level
+  `.config` and includes layout/config in the cache key. MCUboot v2.5.0 was
+  inspected; CMSIS-only STM32G0 port remains an external blocker.
+- **MCP:** build/QEMU/programmer output goes to stderr (stdout is JSON-RPC only);
+  `stmtool_build` timeout kills the child process without publishing;
+  `stmtool_validate` checks Kconfig compatibility, chip/board catalog and the
+  actually resolved SDK revision.
+
 ## New in v0.2.4
 
 v0.2.4 is a **breaking** release. It contains no new firmware functionality --
@@ -95,12 +123,12 @@ firmware too. `try` / `catch` / `throw` / `dynamic_cast` / `typeid` in
 application code stop compiling. Nothing in the SDK threw at runtime, so this
 removes only dead weight:
 
-| template | flash before | after |
+| historical template | flash before | after |
 |---|---|---|
-| `bare-metal/blink` | 5892 | 1724 (-71%) |
-| `freertos/signal-bus-demo` | 21796 | 14236 (-35%) |
-| `freertos/w25q32-flash-test` | 23796 | 16344 (-31%) |
-| `freertos/imu-flash-oled-demo` | 25812 | 18016 (-30%) |
+| F4 blink | 5892 | 1724 (-71%) |
+| signal-bus demo | 21796 | 14236 (-35%) |
+| W25Q32 flash demo | 23796 | 16344 (-31%) |
+| IMU/flash/OLED demo | 25812 | 18016 (-30%) |
 
 The flags cannot be applied selectively: GCC stores the dialect in each module
 BMI, and a mismatch fails with
@@ -198,7 +226,7 @@ stmtool config     # opens menuconfig with the tree defaults; save -> .config
 or copy the defconfig of the template your project started from:
 
 ```bash
-cp <sdk>/templates/freertos/blink/defconfig .config
+cp <sdk>/templates/f4/blink-rtos/defconfig .config
 ```
 
 Commit `.config` to git — it is part of the project, like `prj.conf` in
@@ -490,13 +518,13 @@ Nothing to change. `util/thread_safety.hpp` (in `sdk/core/include/util/`) is a
 pure-preprocessor header — its macros are no-ops under GCC and don't affect
 codegen. `testing/unit_test.hpp` is a header-only helper behind
 `STM32_USE_TESTING` (INTERFACE target `stm32_testing`); opt in only if you want
-on-device unit tests. See the new `bare-metal/unit-test-demo` template.
+on-device unit tests. See the `f4/unit-test-demo` template.
 
 ## New in v0.1.10
 
 v0.1.10 completes the concurrency layer. It is **additive** — no edits are
 required to upgrade, and every existing template is unchanged apart from the new
-`button-events-demo`.
+button-event demo (historical).
 
 New surface, all opt-in:
 
@@ -527,8 +555,8 @@ No existing symbol changed signature in a breaking way; the `Channel` and
 v0.1.9 adds the optional concurrency layer to `sdk/system/` — `WorkQueue`,
 `SingleThreadExecutor`, and a type-safe signal bus. It is **additive**: nothing
 in your existing project breaks, and no edits are required to upgrade. Every
-in-tree template is byte-for-byte unchanged; the new `signal-bus-demo` template
-is the worked example.
+in-tree template is byte-for-byte unchanged; the new signal-bus demo was the
+worked example at that release.
 
 If you want to adopt it in your own project (requires `STM32_USE_SYSTEM` +
 FreeRTOS):
@@ -551,7 +579,7 @@ beside it. If you do not import the new modules, your build is unaffected.
 
 v0.1.8 adds the optional `sdk/system/` component framework. It is **additive**:
 nothing in your existing project breaks, and no edits are required to upgrade.
-Every in-tree template except `imu-flash-oled-demo` is byte-for-byte unchanged.
+Every in-tree template except the IMU/flash/OLED demo is byte-for-byte unchanged.
 
 If you want to adopt the framework in your own project:
 
@@ -564,7 +592,7 @@ If you want to adopt the framework in your own project:
 4. Assemble the graph in a composition-root `struct` and drive it with
    `system::bootstrap(...)`. See [System](modules/system.md).
 
-The `imu-flash-oled-demo` template was rewritten on the framework. If you had
+The IMU/flash/OLED demo was rewritten on the framework. If you had
 copied the old free-tasks-plus-globals version of that demo, it still compiles
 against the SDK — you are not forced onto components. The new version is the
 reference for how the pieces fit together.

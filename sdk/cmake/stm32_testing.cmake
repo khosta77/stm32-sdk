@@ -15,3 +15,20 @@ target_include_directories(stm32_testing INTERFACE
 )
 
 target_compile_features(stm32_testing INTERFACE cxx_std_20)
+
+if(STM32_USE_HIL)
+    add_library(stm32_hil OBJECT ${_STM32_SDK_DIR}/testing/src/hil_rtt.cpp)
+    target_include_directories(stm32_hil PUBLIC
+        ${_STM32_SDK_DIR}/testing/include
+    )
+    target_compile_features(stm32_hil PUBLIC cxx_std_20)
+    target_compile_options(stm32_hil PRIVATE
+        ${STM32_ARCH_FLAGS}
+        ${STM32_CXX_DIALECT_FLAGS}
+        -Os
+        -ffreestanding
+        -ffunction-sections
+        -fdata-sections
+    )
+    target_compile_definitions(stm32_hil PUBLIC STM32_USE_HIL)
+endif()

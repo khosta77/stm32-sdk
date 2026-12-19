@@ -1,0 +1,14 @@
+[project]
+name = "controller"
+board = "stm32g0-dev-board"
+default_app = "app"
+apps = ["app", "factory"]
+
+[target]
+chip = "STM32G0B1CCT6"
+
+[sdk]
+version = "develop"
+
+[flash]
+tool = "stlink"

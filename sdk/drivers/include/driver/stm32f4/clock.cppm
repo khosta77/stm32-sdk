@@ -24,5 +24,16 @@ namespace stm32f4 {
   return SystemCoreClock / 10;
 }
 
+[[nodiscard]] inline uint32_t getTimerClock(TIM_TypeDef &tim) {
+  const bool apb2 = (&tim == TIM1) || (&tim == TIM8) || (&tim == TIM9) ||
+                    (&tim == TIM10) || (&tim == TIM11);
+  const uint32_t ppre = (reg::get(RCC->CFGR) >>
+                         (apb2 ? RCC_CFGR_PPRE2_Pos : RCC_CFGR_PPRE1_Pos)) &
+                        0x7U;
+  const uint32_t div = (ppre < 4U) ? 1U : (2U << (ppre - 4U));
+  const uint32_t pclk = SystemCoreClock / div;
+  return (div == 1U) ? pclk : pclk * 2U;
+}
+
 }  // namespace stm32f4
 }  // namespace driver

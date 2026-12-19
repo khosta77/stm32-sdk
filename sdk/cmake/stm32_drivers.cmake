@@ -27,12 +27,24 @@ target_sources(stm32_drivers PUBLIC
         ${_STM32_SDK_DIR}/drivers/include/driver/interface/i_flash.cppm
         ${_STM32_SDK_DIR}/drivers/include/driver/interface/i_exti.cppm
         ${_STM32_SDK_DIR}/drivers/include/driver/interface/i_crc.cppm
+        ${_STM32_SDK_DIR}/drivers/include/driver/interface/i_adc.cppm
+        ${_STM32_SDK_DIR}/drivers/include/driver/interface/i_pwm.cppm
         ${_STM32_SDK_DIR}/drivers/include/driver/soft_crc.cppm
+        ${_STM32_SDK_DIR}/drivers/include/driver/flash_ops.cppm
+        ${_STM32_SDK_DIR}/drivers/include/driver/spi_transaction.cppm
+        ${_STM32_SDK_DIR}/drivers/include/driver/w5500.cppm
         ${STM32_DRIVER_FAMILY_MODULES}
         ${_STM32_SDK_DIR}/drivers/include/driver/log.cppm
-        ${_STM32_SDK_DIR}/drivers/include/driver/log_backend_itm.cppm
         ${_STM32_SDK_DIR}/drivers/include/driver/log_backend_uart.cppm
 )
+if(STM32_CORE_HAS_ITM)
+    target_sources(stm32_drivers PUBLIC
+        FILE_SET CXX_MODULES
+        BASE_DIRS ${_STM32_SDK_DIR}
+        FILES
+            ${_STM32_SDK_DIR}/drivers/include/driver/log_backend_itm.cppm
+    )
+endif()
 
 target_include_directories(stm32_drivers PUBLIC
     ${_STM32_SDK_DIR}/drivers/include

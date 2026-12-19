@@ -1,8 +1,8 @@
 # FreeRTOS helpers
 
 FreeRTOS is optional: enable `STM32_USE_FREERTOS` in the project `.config`
-(the `defconfig` of every template under `templates/freertos/` already sets
-it). When enabled, the SDK provides RAII wrappers in
+(the `defconfig` of `templates/f4/blink-rtos` already sets it). When enabled,
+the SDK provides RAII wrappers in
 `sdk/rtos/include/rtos/rtos.hpp`.
 
 ## Configuration
@@ -57,9 +57,8 @@ sem.takeFromIsr(&hpw);           // from ISR
 ```
 
 Don't call FreeRTOS API **before** `vTaskStartScheduler()` — operations on
-mutexes / semaphores hang otherwise. This caught us during the `i2c-scan`
-template development; the template was moved to `bare-metal/`
-(`STM32_USE_FREERTOS` disabled in its `.config`) to avoid the issue.
+mutexes / semaphores hang otherwise. An earlier bare-metal scanner demo hit
+this and disabled `STM32_USE_FREERTOS` in its `.config` to avoid the issue.
 
 ## Global object lifetime
 

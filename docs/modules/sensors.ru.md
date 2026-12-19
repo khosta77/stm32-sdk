@@ -58,10 +58,12 @@ static_assert(sensor::IExternalFlash<MyFlash>);
 по возможности используйте посекторное стирание.
 
 Существующая реализация: `sensor.w25q32`
-(`template <driver::ISpi SpiDriver, driver::IGpioPin GpioDriver> class W25q32`).
-Константы геометрии / идентичности устройства — нешаблонные, в
-`sensor::W25q32Spec` (`CAPACITY`, `SECTOR_SIZE`, `PAGE_SIZE`, `JEDEC_W25Q32JV`),
-чтобы пользовательский код мог называть их без указания шаблонных аргументов
+(`template <driver::IConfigurableSpi SpiDriver, driver::IGpioPin GpioDriver> class W25q32`),
+конструируется через `driver::SpiDeviceTransaction<SpiDriver, GpioDriver>`,
+чтобы команда и данные шли в одной транзакции с одним CS и lock. Константы
+геометрии / идентичности устройства — нешаблонные, в `sensor::W25q32Spec`
+(`CAPACITY`, `SECTOR_SIZE`, `PAGE_SIZE`, `JEDEC_W25Q32JV`), чтобы
+пользовательский код мог называть их без указания шаблонных аргументов
 шины/CS.
 
 ## `IImu` — `sensor.imu`

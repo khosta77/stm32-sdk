@@ -26,8 +26,8 @@ Create a new project directory from a template.
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--chip` | required | STM32 chip in the form `STM32F4xxYZ` (e.g. `STM32F407VG`) |
-| `--template` | `blink` | Template name. See `stmtool project templates`. |
-| `--with-claude` | off | Also generate a `CLAUDE.md` from the template's `CLAUDE.md.template` |
+| `--template` | `blink` | Template name, resolved within the family of `--chip`. See `stmtool project templates`. |
+| `--with-claude` | off | Compatibility flag; `AGENTS.md` and the `CLAUDE.md` import are always generated |
 
 Generated layout (depends on template):
 
@@ -37,9 +37,25 @@ Generated layout (depends on template):
   CMakeLists.txt
   stmproject.toml
   .config            # copied from the template's defconfig
-  CLAUDE.md          # only if --with-claude
+  AGENTS.md          # from AGENTS.md.template (legacy CLAUDE.md.template is also read)
+  CLAUDE.md          # exactly "@AGENTS.md" + newline
   .gitignore
 ```
+
+Template lookup is family-aware: `--template blink` selects `templates/f4/blink`
+for STM32F4 chips and `templates/g0/blink` for STM32G0. Template IDs are
+unique inside a family; a name that exists only for another family produces an
+error listing the templates available for the requested family. FreeRTOS
+samples use the `<name>-rtos` suffix (`blink-rtos`). SDKs that still use the
+old `templates/bare-metal` and `templates/freertos` layout keep working with
+their original template names.
+
+`AGENTS.md` is rendered with `@PROJECT_NAME@`, `@STM32_CHIP@` and
+`@SDK_VERSION@` substitutions from `AGENTS.md.template` when present, otherwise
+from a legacy `CLAUDE.md.template`. If a template ships neither file, a short
+`AGENTS.md` with the actual build and test commands is written. `CLAUDE.md`
+always contains only the single line `@AGENTS.md`, which imports the file
+relatively in Claude Code. Existing projects are not updated automatically.
 
 The `[sdk] version` field in `stmproject.toml` defaults to `develop`. Edit it
 to pin a specific tag.
@@ -50,7 +66,11 @@ to pin a specific tag.
 stmtool project templates
 ```
 
-List all available templates with their categories and descriptions.
+List all available templates with their family, category and description.
+With the current SDK the catalog is `f4/blink`, `f4/blink-rtos`,
+`f4/unit-test-demo` and `g0/blink`; compatibility with the old
+`bare-metal/` and `freertos/` catalog is retained by the resolver and
+autocomplete.
 
 ### `stmtool build`
 
@@ -101,14 +121,15 @@ hardware. Exit code is non-zero if any test fails.
 ### `stmtool flash`
 
 ```bash
-stmtool flash [--tool <tool>] [--verify] [--erase]
+stmtool flash [--tool <tool>] [--probe <serial>] [--verify] [--erase] [--project P] [--app A]
 ```
 
 Flash the firmware binary onto the connected board.
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--tool` | `stlink` | Programmer (`stlink`, `jlink`, etc., depending on what's installed) |
+| `--tool` | `stlink` | Programmer (`stlink` is the supported backend) |
+| `--probe` | required | Explicit physical ST-Link probe serial (also passed to `st-flash --serial`) |
 | `--verify` | off | Read back and verify after writing. `st-flash` (the `stlink` backend) always verifies every write, so this is implicit there. |
 | `--erase` | off | Mass-erase before writing |
 
@@ -184,3 +205,32 @@ When any command needs the SDK root, `stmtool` looks in this order:
 
 If the cache exists, `stmtool` calls `_checkout_version()` for whichever
 version is requested.
+
+## Build, app selection, QEMU and MCP (new)
+
+- `stmtool build [--project P] [--app A] [--config FILE] [--clean]` builds one
+  project/app in an isolated tree and publishes `out/.../firmware/` with
+  `manifest.json`. Ambiguous app selection fails before Docker starts.
+- `stmtool config [--project P] [--app A] [--config FILE] [--show]` edits the
+  selected app's saved `.config` or prints the merged layers and their sources.
+- `stmtool qemu [--project P] [--app A] [--model M] [--no-build]` builds the
+  QEMU ELF, publishes `out/.../qemu/<model>/` and runs the project profile
+  (`qemu/<model>.toml`). Exit codes: 0 pass, 1 test failure, 2 timeout,
+  3 infrastructure/profile error.
+- `stmtool flash [--project P] [--app A] --probe <serial>` uses the firmware
+  manifest (BIN, address, board/chip, SHA-256 check) and rejects tampered BIN,
+  wrong memory-map address, QEMU artifacts and ambiguous hardware sets; legacy
+  `out/*.bin` is still supported. `--probe` is required and passed as
+  `st-flash --serial <serial>`.
+- `stmtool mcp serve [--root DIR] [--allow-write]` speaks line-delimited
+  JSON-RPC on stdout only: build/boot/QEMU/programmer output goes to stderr.
+  `stmtool_build` supports a real `timeout_s` that terminates the child process
+  without publishing a new artifact and releases boot/lock files;
+  `stmtool_validate` checks manifests, Kconfig compatibility, chip/board catalog
+  and the actually resolved `[sdk].version` revision; flash requires explicit
+  `probe` and strict boolean `confirm=true`.
+- `stmtool mcp serve [--root PATH] [--allow-write]` exposes list/describe/
+  validate/doctor/build/flash-plan/flash over JSON-RPC stdio; read-only by
+  default, flash requires `--allow-write` and `confirm=true`.
+- SDK refs are pinned to a commit and a per-SHA snapshot; `STMSDK_PATH` takes
+  priority and never modifies the local checkout.

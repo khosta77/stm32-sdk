@@ -15,4 +15,6 @@ set(STM32_DRIVER_FAMILY_MODULES
     ${_STM32_SDK_DIR}/drivers/include/driver/stm32f4/uart.cppm
     ${_STM32_SDK_DIR}/drivers/include/driver/stm32f4/exti.cppm
     ${_STM32_SDK_DIR}/drivers/include/driver/stm32f4/crc.cppm
+    ${_STM32_SDK_DIR}/drivers/include/driver/stm32f4/adc.cppm
+    ${_STM32_SDK_DIR}/drivers/include/driver/stm32f4/pwm.cppm
 )

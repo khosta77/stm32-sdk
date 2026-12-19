@@ -69,16 +69,18 @@ python3 sdk/scripts/qemu/run_smoke.py \
   и конфликтует с явным `-serial stdio`, и печатает баннер монитора прямо в
   проверяемый текст.
 
-CI прогоняет гейт на `freertos/signal-bus-demo`, собранном под `STM32F405RG` —
-это единственный шаблон, чьё поведение на этой машине наблюдаемо полностью,
-поскольку ему нужны только UART и слой конкурентности. Ожидаемый вывод:
+CI собирает отдельную прошивку в `tests/qemu/rtos-smoke` под `STM32F405RG`
+(вне пользовательского каталога шаблонов). Ей нужны только USART2 и FreeRTOS,
+поэтому её поведение полностью наблюдаемо на этой машине. Позитивная цель
+должна напечатать bootstrap-маркер, явный маркер выполнения задачи FreeRTOS и
+heartbeat (`RTOS_TASK_RUNNING smoke`, `RTOS_TASK_HEARTBEAT 0`). Вторая цель
+собирается с `RTOS_SMOKE_NO_TASK=1`, печатает только bootstrap и негативный
+маркер, а CI проверяет, что тот же профиль завершается с кодом 1.
 
-```
-=== signal-bus-demo bootstrap ===
-firmware v0.0.0-untagged
-all components started
-workqueue self-check: PASS
-beat #0 value=-100
+```text
+rtos-smoke bootstrap
+RTOS_TASK_RUNNING smoke
+RTOS_TASK_HEARTBEAT 0
 ```
 
 QEMU работает на раннере CI, а не внутри Docker-образа SDK — образ остаётся
@@ -88,9 +90,10 @@ QEMU работает на раннере CI, а не внутри Docker-обр
 
 `--trace-log` передаёт QEMU `-d guest_errors,unimp -D <файл>`, поэтому каждое
 обращение к нереализованному блоку записывается. CI сохраняет его артефактом
-`qemu-unimplemented-devices`. Для смоук-образа там только GPIOA и GPIOD —
-светодиод, — и по этому видно, что ничего функционального не проглатывается
-молча.
+`qemu-unimplemented-devices`. RTOS-смоук использует только USART2 и не
+трогает GPIO, поэтому его лог нереализованной периферии остаётся пустым; любая
+неожиданная запись значит, что прошивка обратилась к тому, что эмулятор молча
+поглощает.
 
 Это намеренно генерируемый ответ на вопрос «какую периферию трогает прошивка
 из той, что эмулятор не моделирует»: список, который ведут руками, устареет за
@@ -103,3 +106,12 @@ SPI, передач DMA или стирания флэш здесь не уви�
 QEMU нет модели, а для тех, что есть, модель приближённая. Утверждение «драйвер
 работает на кристалле» по-прежнему означает: прошито на плату и проверено
 глазами.
+
+## QEMU-профили проектов
+
+Профиль проекта лежит в `qemu/<model>.toml` (`[qemu] model, machine,
+serial_index, timeout_s, expect, reject, input=[{delay_ms,text}]`).
+`sdk/scripts/qemu/run_smoke.py --elf <elf> --profile <profile> --result-json
+<path>` возвращает структурированный результат `pass|fail|timeout|infra_error`;
+пример G-code и F4 smoke — в `examples/printer`. Покрытие и ограничения G0 —
+в [g0-emulation.ru.md](g0-emulation.ru.md).

@@ -1,0 +1,17 @@
+[project]
+name = "display"
+board = "f4-discovery"
+default_app = "app"
+apps = ["app"]
+
+[target]
+chip = "STM32F407VG"
+
+[sdk]
+version = "develop"
+
+[flash]
+tool = "stlink"
+
+[qemu]
+model = "netduinoplus2"

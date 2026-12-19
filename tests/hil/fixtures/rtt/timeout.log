@@ -1,0 +1,2 @@
+RTT/1 BUILD a1b2c3d4 TEST uart-loop SEQ 1 START
+RTT/1 BUILD a1b2c3d4 TEST uart-loop SEQ 2 INFO waiting for loopback

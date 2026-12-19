@@ -39,7 +39,13 @@ target_sources(sdk_portable PUBLIC
     ${SDK}/drivers/include/driver/interface/i_gpio.cppm
     ${SDK}/drivers/include/driver/interface/i_flash.cppm
     ${SDK}/drivers/include/driver/interface/i_crc.cppm
+    ${SDK}/drivers/include/driver/interface/i_adc.cppm
+    ${SDK}/drivers/include/driver/interface/i_pwm.cppm
     ${SDK}/drivers/include/driver/soft_crc.cppm
+    ${SDK}/drivers/include/driver/flash_ops.cppm
+    ${SDK}/system/include/system/work_queue.cppm
+    ${SDK}/drivers/include/driver/spi_transaction.cppm
+    ${SDK}/drivers/include/driver/w5500.cppm
     ${SDK}/storage/include/storage/geometry.cppm
     ${SDK}/storage/include/storage/partition.cppm
     ${SDK}/storage/include/storage/flash_device.cppm
@@ -50,14 +56,18 @@ target_sources(sdk_portable PUBLIC
     ${SDK}/sensors/displays/ssd1306/font5x7.cppm
     ${SDK}/sensors/displays/ssd1306/ssd1306.cppm
     ${SDK}/sensors/storage/w25q32/w25q32.cppm
+    ${SDK}/sensors/temperature/tmp100/tmp100.cppm
     ${SDK}/testing/mock/mock_bus.cppm
 )
 target_compile_features(sdk_portable PUBLIC cxx_std_20)
 target_include_directories(sdk_portable PUBLIC
   ${SDK}/drivers/include
+  ${SDK}/core/include
+  ${SDK}/storage/include
   ${SDK}/testing/include
 )
 target_compile_options(sdk_portable PUBLIC ${SDK_CXX_DIALECT_FLAGS})
+target_compile_definitions(sdk_portable PUBLIC STM32_HOST_TESTS)
 target_compile_options(sdk_portable PRIVATE -Wall -Wextra)
 
 function(add_host_test name)
@@ -76,3 +86,19 @@ add_host_test(test_w25q32)
 add_host_test(test_ssd1306)
 add_host_test(test_crc)
 add_host_test(test_partition)
+add_host_test(test_uart_contract)
+add_host_test(test_hil_rtt)
+add_host_test(test_hil_clock)
+add_host_test(test_hil_uart)
+add_host_test(test_gcode)
+add_host_test(test_tmp100)
+add_host_test(test_i2c_timing)
+add_host_test(test_spi_transaction)
+add_host_test(test_system_queue)
+add_host_test(test_adc_pwm_contract)
+add_host_test(test_stand_controller)
+add_host_test(test_boot_layout)
+add_host_test(test_flash_ops)
+add_host_test(test_w5500)
+target_include_directories(test_gcode PRIVATE ${SDK}/../examples/printer/src/algorithms/uart_protocol)
+target_sources(test_gcode PRIVATE ${SDK}/../examples/printer/src/algorithms/uart_protocol/uart_protocol.cpp)

@@ -29,10 +29,19 @@ if(POLICY CMP0169)
 endif()
 FetchContent_Populate(freertos_kernel)
 
-if(STM32_ARCH_FLAGS MATCHES "mfloat-abi=hard" OR STM32_ARCH_FLAGS MATCHES "mfloat-abi=softfp")
+if(STM32_ARCH_FLAGS MATCHES "cortex-m0plus" OR STM32_ARCH_FLAGS MATCHES "cortex-m0")
+    set(_FREERTOS_PORT_DIR "${freertos_kernel_SOURCE_DIR}/portable/GCC/ARM_CM0")
+elseif(STM32_ARCH_FLAGS MATCHES "cortex-m3")
+    set(_FREERTOS_PORT_DIR "${freertos_kernel_SOURCE_DIR}/portable/GCC/ARM_CM3")
+elseif(STM32_ARCH_FLAGS MATCHES "mfloat-abi=hard" OR STM32_ARCH_FLAGS MATCHES "mfloat-abi=softfp")
     set(_FREERTOS_PORT_DIR "${freertos_kernel_SOURCE_DIR}/portable/GCC/ARM_CM4F")
 else()
     set(_FREERTOS_PORT_DIR "${freertos_kernel_SOURCE_DIR}/portable/GCC/ARM_CM4")
+endif()
+
+set(_FREERTOS_PORT_SOURCES ${_FREERTOS_PORT_DIR}/port.c)
+if(EXISTS ${_FREERTOS_PORT_DIR}/portasm.c)
+    list(APPEND _FREERTOS_PORT_SOURCES ${_FREERTOS_PORT_DIR}/portasm.c)
 endif()
 
 add_library(stm32_rtos STATIC
@@ -42,7 +51,7 @@ add_library(stm32_rtos STATIC
     ${freertos_kernel_SOURCE_DIR}/timers.c
     ${freertos_kernel_SOURCE_DIR}/event_groups.c
     ${freertos_kernel_SOURCE_DIR}/stream_buffer.c
-    ${_FREERTOS_PORT_DIR}/port.c
+    ${_FREERTOS_PORT_SOURCES}
     ${freertos_kernel_SOURCE_DIR}/portable/MemMang/heap_4.c
     ${_STM32_SDK_DIR}/rtos/src/freertos_hooks.cpp
 )

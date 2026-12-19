@@ -1,6 +1,6 @@
 # Sensors overview
 
-The SDK ships drivers for three sensors used across multiple templates. Each
+The SDK ships drivers for three sensors. Each
 sensor implements an interface from `sdk/sensors/include/sensor/` and is built
 as part of the `stm32_sensors` library.
 
@@ -28,11 +28,8 @@ Interfaces live in `sdk/sensors/include/sensor/`:
 When writing custom sensors, prefer implementing one of these interfaces so
 your code is interchangeable with existing drivers.
 
-## Templates that exercise sensors
+## Reference usage
 
-| Template | Sensors used |
-|----------|--------------|
-| `freertos/mpu6050-uart` | MPU6050 + UART DMA |
-| `freertos/oled-display-test` | SSD1306 |
-| `freertos/w25q32-flash-test` | W25Q32 |
-| `freertos/imu-flash-oled-demo` | MPU6050 + SSD1306 + W25Q32 |
+The public template catalog (`f4/blink`, `f4/blink-rtos`, `f4/unit-test-demo`,
+`g0/blink`) no longer ships sensor demo projects. Use the driver snippets below
+and the host tests under `tests/host/` as the integration reference.

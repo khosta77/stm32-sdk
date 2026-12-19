@@ -142,6 +142,6 @@ const auto sum = config.checksum(crc);        // driver::Result<uint32_t>
 - A partition header (magic / version / length / CRC) is deliberately out of
   scope; that is a data format, not a map.
 
-Demo: the `freertos/w25q32-flash-test` template writes through a partition,
-proves the neighbour is untouched after a full erase, and cross-checks the
-hardware CRC against the software one.
+A typical round-trip writes through a partition, proves the neighbour is
+untouched after a full erase, and cross-checks the hardware CRC against the
+software one. The partition layer is covered by host tests.

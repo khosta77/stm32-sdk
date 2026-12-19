@@ -1,0 +1,7 @@
+[project]
+name = "f407-button"
+board = "f4-discovery"
+apps = ["app"]
+default_app = "app"
+[target]
+chip = "STM32F407VG"

@@ -1,0 +1,7 @@
+[qemu]
+model = "netduinoplus2"
+machine = "netduinoplus2"
+serial_index = 1
+timeout_s = 3
+expect = ["rtos-smoke bootstrap", "RTOS_TASK_RUNNING smoke", "RTOS_TASK_HEARTBEAT 0"]
+reject = ["rtos-smoke negative"]

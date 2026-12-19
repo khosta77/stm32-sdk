@@ -88,12 +88,16 @@ target_compile_options(stm32_core INTERFACE
 `.ARM.exidx` / `.ARM.extab` *и вместе с ними* раскрутчик стека и
 personality-функцию, которые притягивает libstdc++:
 
-| шаблон | flash до | после |
+| исторический шаблон | flash до | после |
 |---|---|---|
-| `bare-metal/blink` | 5892 | 1724 (−71%) |
-| `freertos/signal-bus-demo` | 21796 | 14236 (−35%) |
-| `freertos/w25q32-flash-test` | 23796 | 16344 (−31%) |
-| `freertos/imu-flash-oled-demo` | 25812 | 18016 (−30%) |
+| F4 blink | 5892 | 1724 (−71%) |
+| signal-bus demo | 21796 | 14236 (−35%) |
+| W25Q32 flash demo | 23796 | 16344 (−31%) |
+| IMU/flash/OLED demo | 25812 | 18016 (−30%) |
+
+Замеры сделаны до перехода на семейный каталог шаблонов v0.3 (`f4/blink`,
+`f4/blink-rtos`, `f4/unit-test-demo`, `g0/blink`); исторические названия
+описывают прежние демо-приложения.
 
 Следствие для прикладного кода: `try` / `catch` / `throw` / `dynamic_cast` /
 `typeid` не компилируются.

@@ -1,0 +1,8 @@
+[project]
+name = "standalone-f4"
+board = "f4-discovery"
+default_app = "app"
+apps = ["app"]
+
+[target]
+chip = "STM32F407VG"

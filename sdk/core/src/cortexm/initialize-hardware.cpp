@@ -56,9 +56,13 @@ void __attribute__((weak)) __initialize_hardware_early() {
   // Call the CSMSIS system initialisation routine.
   SystemInit();
 
-#if defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7EM__)
+#if defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7EM__) || \
+    (defined(__ARM_ARCH_6M__) && defined(__VTOR_PRESENT) &&  \
+     (__VTOR_PRESENT == 1U))
   // Set VTOR to the actual address, provided by the linker script.
-  // Override the manual, possibly wrong, SystemInit() setting.
+  // Override the manual, possibly wrong, SystemInit() setting. Cortex-M0+
+  // has a relocated vector table too (__VTOR_PRESENT == 1 in its CMSIS
+  // device header); plain Cortex-M0 (no VTOR) keeps the boot mapping.
   SCB->VTOR = reinterpret_cast<uint32_t>(&__vectors_start);
 #endif
 

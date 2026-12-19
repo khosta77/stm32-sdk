@@ -69,16 +69,18 @@ Two flags matter and are easy to get wrong:
   both collides with an explicit `-serial stdio` and prints a monitor banner
   into the text being matched.
 
-CI runs it on `freertos/signal-bus-demo` built for `STM32F405RG` — the one
-template whose behaviour is fully observable on this machine, since it needs
-only a UART and the concurrency layer. Expected output:
+CI builds the dedicated firmware under `tests/qemu/rtos-smoke` for
+`STM32F405RG` (outside the user template catalog). It needs only USART2 and
+FreeRTOS, so its behaviour is fully observable on this machine. The positive
+target must print the bootstrap marker, an explicit FreeRTOS task-marker and a
+heartbeat (`RTOS_TASK_RUNNING smoke`, `RTOS_TASK_HEARTBEAT 0`). A second target
+is compiled with `RTOS_SMOKE_NO_TASK=1`, prints only the bootstrap and the
+negative marker, and CI asserts that the same profile fails with exit code 1.
 
-```
-=== signal-bus-demo bootstrap ===
-firmware v0.0.0-untagged
-all components started
-workqueue self-check: PASS
-beat #0 value=-100
+```text
+rtos-smoke bootstrap
+RTOS_TASK_RUNNING smoke
+RTOS_TASK_HEARTBEAT 0
 ```
 
 QEMU runs on the CI runner, not inside the SDK Docker image, which stays a
@@ -88,9 +90,9 @@ lean build environment.
 
 `--trace-log` passes `-d guest_errors,unimp -D <file>` to QEMU, so every access
 to an unimplemented block is recorded. CI keeps it as the
-`qemu-unimplemented-devices` artifact. For the smoke image it contains GPIOA
-and GPIOD only — the LED — which is how you can tell nothing functional is
-being silently swallowed.
+`qemu-unimplemented-devices` artifact. The RTOS smoke image uses USART2 and
+no GPIO, so its unimplemented-device log stays empty; any unexpected entry
+means the firmware touched something the emulator silently absorbs.
 
 This is deliberately a generated answer to "which peripherals does this
 firmware touch that the emulator does not model": a hand-maintained list would
@@ -103,3 +105,12 @@ SPI framing, DMA transfers or flash erase behaviour cannot be observed here at
 all — for those blocks QEMU has no model, and for the ones it does have, the
 model is an approximation. Anything claiming a driver works on silicon still
 means: flashed to a board and watched.
+
+## Project QEMU profiles
+
+A project profile lives at `qemu/<model>.toml` (`[qemu] model, machine,
+serial_index, timeout_s, expect, reject, input=[{delay_ms,text}]`).
+`sdk/scripts/qemu/run_smoke.py --elf <elf> --profile <profile> --result-json
+<path>` returns structured `pass|fail|timeout|infra_error` results; the
+example group G-code scenario and F4 smoke are in `examples/printer`.
+G0 coverage/limitations are recorded in [g0-emulation.md](g0-emulation.md).

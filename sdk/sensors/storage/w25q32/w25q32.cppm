@@ -6,21 +6,20 @@ export module sensor.w25q32;
 
 import driver.types;
 import driver.spi;
+import driver.spi_transaction;
 import driver.gpio;
 import sensor.external_flash;
 
 export namespace sensor {
 
-// Device geometry / identity — non-template so user code can refer to it as
-// sensor::W25q32Spec::SECTOR_SIZE without naming the bus/CS template arguments.
 struct W25q32Spec {
-  static constexpr uint32_t CAPACITY = 4U * 1024U * 1024U;  // 32 Mbit = 4 MiB
+  static constexpr uint32_t CAPACITY = 4U * 1024U * 1024U;
   static constexpr uint32_t SECTOR_SIZE = 4096U;
   static constexpr uint32_t PAGE_SIZE = 256U;
   static constexpr uint32_t JEDEC_W25Q32JV = 0xEF4016U;
 };
 
-template <driver::ISpi SpiDriver, driver::IGpioPin GpioDriver>
+template <driver::IConfigurableSpi SpiDriver, driver::IGpioPin GpioDriver>
 class W25q32 {
 public:
   static constexpr uint32_t CAPACITY = W25q32Spec::CAPACITY;
@@ -29,11 +28,14 @@ public:
   static constexpr uint32_t JEDEC_W25Q32JV = W25q32Spec::JEDEC_W25Q32JV;
 
   struct Config {
-    uint32_t expectedJedecId;  // typically JEDEC_W25Q32JV
-    uint32_t busyPollLoops;    // safety bound for waitNotBusy()
+    uint32_t expectedJedecId;
+    uint32_t busyPollLoops;
   };
 
 private:
+  using Transaction = driver::SpiDeviceTransaction<SpiDriver, GpioDriver>;
+  using Session = typename Transaction::Session;
+
   enum Cmd : uint8_t {
     WRITE_ENABLE = 0x06,
     WRITE_DISABLE = 0x04,
@@ -46,16 +48,17 @@ private:
     JEDEC_ID = 0x9F,
   };
 
-  SpiDriver &_spi;
-  GpioDriver &_cs;
+  Transaction &_bus;
   Config _cfg;
   uint32_t _jedec = 0;
 
-public:
-  W25q32(SpiDriver &spi, GpioDriver &cs, const Config &cfg)
-      : _spi(spi), _cs(cs), _cfg(cfg) {
-    _cs.set();  // CS is active-low; deselect at construction
+  [[nodiscard]] static bool fits(uint32_t addr, size_t len) {
+    return static_cast<uint64_t>(addr) + static_cast<uint64_t>(len) <=
+           static_cast<uint64_t>(CAPACITY);
   }
+
+public:
+  W25q32(Transaction &bus, const Config &cfg) : _bus(bus), _cfg(cfg) {}
 
   W25q32(const W25q32 &) = delete;
   W25q32 &operator=(const W25q32 &) = delete;
@@ -63,13 +66,15 @@ public:
   [[nodiscard]] driver::Status init() {
     const uint8_t cmd = JEDEC_ID;
     uint8_t id[3] = {0, 0, 0};
-
-    _cs.reset();
-    auto st = _spi.write({&cmd, 1});
+    Session session{_bus};
+    auto st = session.begin();
     if (st == driver::Status::Ok) {
-      st = _spi.read({id, 3});
+      st = session.write({&cmd, 1});
+      if (st == driver::Status::Ok) {
+        st = session.read({id, 3});
+      }
     }
-    _cs.set();
+    session.end();
 
     if (st != driver::Status::Ok) {
       return st;
@@ -83,18 +88,24 @@ public:
   }
 
   [[nodiscard]] driver::Status read(uint32_t addr, std::span<uint8_t> data) {
+    if (!fits(addr, data.size())) {
+      return driver::Status::InvalidArg;
+    }
     const uint8_t header[4] = {
         READ_DATA,
         static_cast<uint8_t>((addr >> 16) & 0xFFU),
         static_cast<uint8_t>((addr >> 8) & 0xFFU),
         static_cast<uint8_t>(addr & 0xFFU),
     };
-    _cs.reset();
-    auto st = _spi.write({header, 4});
-    if (st == driver::Status::Ok && !data.empty()) {
-      st = _spi.read(data);
+    Session session{_bus};
+    auto st = session.begin();
+    if (st == driver::Status::Ok) {
+      st = session.write({header, 4});
+      if (st == driver::Status::Ok && !data.empty()) {
+        st = session.read(data);
+      }
     }
-    _cs.set();
+    session.end();
     return st;
   }
 
@@ -103,10 +114,9 @@ public:
     if (data.empty()) {
       return driver::Status::Ok;
     }
-    if (data.size() > PAGE_SIZE) {
+    if (data.size() > PAGE_SIZE || !fits(addr, data.size())) {
       return driver::Status::InvalidArg;
     }
-    // Programming may not cross a page boundary.
     if ((addr & (PAGE_SIZE - 1)) + data.size() > PAGE_SIZE) {
       return driver::Status::InvalidArg;
     }
@@ -122,12 +132,15 @@ public:
         static_cast<uint8_t>((addr >> 8) & 0xFFU),
         static_cast<uint8_t>(addr & 0xFFU),
     };
-    _cs.reset();
-    st = _spi.write({header, 4});
+    Session session{_bus};
+    st = session.begin();
     if (st == driver::Status::Ok) {
-      st = _spi.write(data);
+      st = session.write({header, 4});
+      if (st == driver::Status::Ok) {
+        st = session.write(data);
+      }
     }
-    _cs.set();
+    session.end();
 
     if (st != driver::Status::Ok) {
       return st;
@@ -136,6 +149,9 @@ public:
   }
 
   [[nodiscard]] driver::Status eraseSector(uint32_t addr) {
+    if ((addr & (SECTOR_SIZE - 1)) != 0 || addr >= CAPACITY) {
+      return driver::Status::InvalidArg;
+    }
     auto st = sendSimpleCmd(WRITE_ENABLE);
     if (st != driver::Status::Ok) {
       return st;
@@ -147,9 +163,12 @@ public:
         static_cast<uint8_t>((addr >> 8) & 0xFFU),
         static_cast<uint8_t>(addr & 0xFFU),
     };
-    _cs.reset();
-    st = _spi.write({cmd, 4});
-    _cs.set();
+    Session session{_bus};
+    st = session.begin();
+    if (st == driver::Status::Ok) {
+      st = session.write({cmd, 4});
+    }
+    session.end();
 
     if (st != driver::Status::Ok) {
       return st;
@@ -176,20 +195,26 @@ public:
 
 private:
   driver::Status sendSimpleCmd(uint8_t cmd) {
-    _cs.reset();
-    auto st = _spi.write({&cmd, 1});
-    _cs.set();
+    Session session{_bus};
+    auto st = session.begin();
+    if (st == driver::Status::Ok) {
+      st = session.write({&cmd, 1});
+    }
+    session.end();
     return st;
   }
 
   driver::Status readStatus(uint8_t &out) {
     const uint8_t cmd = READ_STATUS_1;
-    _cs.reset();
-    auto st = _spi.write({&cmd, 1});
+    Session session{_bus};
+    auto st = session.begin();
     if (st == driver::Status::Ok) {
-      st = _spi.read({&out, 1});
+      st = session.write({&cmd, 1});
+      if (st == driver::Status::Ok) {
+        st = session.read({&out, 1});
+      }
     }
-    _cs.set();
+    session.end();
     return st;
   }
 
@@ -212,9 +237,10 @@ private:
 
 namespace sensor::detail {
 
-// Zero-infra compile-time check (not exported): W25q32 on a trivial ISpi bus
-// and IGpioPin CS models sensor::IExternalFlash.
 struct MockSpi {
+  driver::Status configure(const driver::SpiConfig &) {
+    return driver::Status::Ok;
+  }
   driver::Status transfer(std::span<const uint8_t>, std::span<uint8_t>) {
     return driver::Status::Ok;
   }

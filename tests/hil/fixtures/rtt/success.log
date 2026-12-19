@@ -1,0 +1,9 @@
+boot: hil firmware starting
+RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 1 START
+RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 2 RESULT PASS hsi16
+RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 3 RESULT PASS hse-pll168
+RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 4 RESULT PASS crc-check-value
+RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 5 RESULT PASS crc-software-match
+RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 6 RESULT PASS crc-stream-chunks
+RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 7 RESULT PASS uart-echo
+RTT/1 BUILD a1b2c3d4 TEST hil-suite SEQ 8 END PASS
