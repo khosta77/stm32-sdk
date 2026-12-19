@@ -1,4 +1,0 @@
-# bare-metal/blink -- copied into the generated project as .config by
-# `stmtool project create`. Edit with `stmtool config` (menuconfig);
-# unset options take their Kconfig defaults.
-CONFIG_STM32_USE_DRIVERS=y

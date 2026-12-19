@@ -16,7 +16,7 @@
 
 ```bash
 stmtool project create stand-f4 --chip STM32F407VG --template blink
-stmtool project create stand-g0 --chip STM32G0B1CC --template g0-blink
+stmtool project create stand-g0 --chip STM32G0B1CC --template blink
 cd examples/printer/src/projects/display && stmtool qemu
 ```
 

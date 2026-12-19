@@ -86,12 +86,16 @@ input through `static_assert`, at compile time -- so the exception machinery
 was dead weight. Removing it takes out the `.ARM.exidx` / `.ARM.extab` tables
 *and* the stack unwinder and personality routine that libstdc++ drags in:
 
-| template | flash before | after |
+| historical template | flash before | after |
 |---|---|---|
-| `bare-metal/blink` | 5892 | 1724 (-71%) |
-| `freertos/signal-bus-demo` | 21796 | 14236 (-35%) |
-| `freertos/w25q32-flash-test` | 23796 | 16344 (-31%) |
-| `freertos/imu-flash-oled-demo` | 25812 | 18016 (-30%) |
+| F4 blink | 5892 | 1724 (-71%) |
+| signal-bus demo | 21796 | 14236 (-35%) |
+| W25Q32 flash demo | 23796 | 16344 (-31%) |
+| IMU/flash/OLED demo | 25812 | 18016 (-30%) |
+
+These measurements were taken before the v0.3 family-scoped template catalog
+(`f4/blink`, `f4/blink-rtos`, `f4/unit-test-demo`, `g0/blink`); the historical
+labels describe the pre-v0.3 sample applications.
 
 Consequences for application code: `try` / `catch` / `throw` /
 `dynamic_cast` / `typeid` do not compile.

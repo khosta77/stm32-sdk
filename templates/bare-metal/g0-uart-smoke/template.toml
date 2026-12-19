@@ -1,5 +1,0 @@
-[template]
-name = "g0-uart-smoke"
-description = "STM32G0B1CC USART1 console smoke with loopback read"
-category = "bare-metal"
-families = ["stm32g0"]

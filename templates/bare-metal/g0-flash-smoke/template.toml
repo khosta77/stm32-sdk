@@ -1,5 +1,0 @@
-[template]
-name = "g0-flash-smoke"
-description = "STM32G0B1CC internal flash erase/write/read in the reserved storage page"
-category = "bare-metal"
-families = ["stm32g0"]

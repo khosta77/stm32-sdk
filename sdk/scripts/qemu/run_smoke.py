@@ -8,7 +8,7 @@ Profile format (``qemu/<model>.toml``)::
     machine = "netduinoplus2"
     serial_index = 1
     timeout_s = 20
-    expect = ["signal-bus-demo bootstrap"]
+    expect = ["rtos-smoke bootstrap", "RTOS_TASK_RUNNING smoke"]
     reject = ["CRITICAL"]
     input = [{ delay_ms = 1000, text = "G90\n" }]
 

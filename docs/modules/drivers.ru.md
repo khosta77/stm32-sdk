@@ -392,7 +392,7 @@ extern "C" void EXTI0_IRQHandler() {
 вынести работу из ISR, колбэк вызывает `executor.postFromISR(workItem)` —
 приоритет ISR (здесь 6) должен быть численно ≥
 `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY` (5 у F4), иначе вызов недопустим.
-См. шаблон `button-events-demo`.
+Путь события EXTI → задача проверяется стендовой F407-прошивкой кнопки в `tests/hil/firmware/`.
 
 ## CRC-32 — `driver.crc` / `driver.soft_crc` / `driver.stm32f4.crc` (v0.2.3)
 
@@ -456,7 +456,7 @@ const uint32_t reference = soft.compute({data, len});
 - `SoftCrc` не зависит от CMSIS, весь `constexpr` и битовый (8 шагов на байт,
   ноль байт в `.rodata`), поэтому работает и на хосте, и внутри `consteval`, и
   на чипах без блока CRC. Он покрыт `tests/host/test_crc.cpp`; аппаратный путь
-  сверяется с ним на плате шаблоном `unit-test-demo`.
+  сверяется с ним на плате шаблоном `f4/unit-test-demo`.
 
 ## CircularBuffer — `driver.circular_buffer`
 

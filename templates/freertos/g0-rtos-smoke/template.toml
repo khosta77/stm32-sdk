@@ -1,5 +1,0 @@
-[template]
-name = "g0-rtos-smoke"
-description = "STM32G0B1CC FreeRTOS ARM_CM0 port smoke"
-category = "freertos"
-families = ["stm32g0"]

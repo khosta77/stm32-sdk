@@ -26,8 +26,8 @@ Create a new project directory from a template.
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--chip` | required | STM32 chip in the form `STM32F4xxYZ` (e.g. `STM32F407VG`) |
-| `--template` | `blink` | Template name. See `stmtool project templates`. |
-| `--with-claude` | off | Also generate a `CLAUDE.md` from the template's `CLAUDE.md.template` |
+| `--template` | `blink` | Template name, resolved within the family of `--chip`. See `stmtool project templates`. |
+| `--with-claude` | off | Compatibility flag; `AGENTS.md` and the `CLAUDE.md` import are always generated |
 
 Generated layout (depends on template):
 
@@ -37,9 +37,25 @@ Generated layout (depends on template):
   CMakeLists.txt
   stmproject.toml
   .config            # copied from the template's defconfig
-  CLAUDE.md          # only if --with-claude
+  AGENTS.md          # from AGENTS.md.template (legacy CLAUDE.md.template is also read)
+  CLAUDE.md          # exactly "@AGENTS.md" + newline
   .gitignore
 ```
+
+Template lookup is family-aware: `--template blink` selects `templates/f4/blink`
+for STM32F4 chips and `templates/g0/blink` for STM32G0. Template IDs are
+unique inside a family; a name that exists only for another family produces an
+error listing the templates available for the requested family. FreeRTOS
+samples use the `<name>-rtos` suffix (`blink-rtos`). SDKs that still use the
+old `templates/bare-metal` and `templates/freertos` layout keep working with
+their original template names.
+
+`AGENTS.md` is rendered with `@PROJECT_NAME@`, `@STM32_CHIP@` and
+`@SDK_VERSION@` substitutions from `AGENTS.md.template` when present, otherwise
+from a legacy `CLAUDE.md.template`. If a template ships neither file, a short
+`AGENTS.md` with the actual build and test commands is written. `CLAUDE.md`
+always contains only the single line `@AGENTS.md`, which imports the file
+relatively in Claude Code. Existing projects are not updated automatically.
 
 The `[sdk] version` field in `stmproject.toml` defaults to `develop`. Edit it
 to pin a specific tag.
@@ -50,7 +66,11 @@ to pin a specific tag.
 stmtool project templates
 ```
 
-List all available templates with their categories and descriptions.
+List all available templates with their family, category and description.
+With the current SDK the catalog is `f4/blink`, `f4/blink-rtos`,
+`f4/unit-test-demo` and `g0/blink`; compatibility with the old
+`bare-metal/` and `freertos/` catalog is retained by the resolver and
+autocomplete.
 
 ### `stmtool build`
 

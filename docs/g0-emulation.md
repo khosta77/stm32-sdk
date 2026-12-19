@@ -8,7 +8,7 @@ Renode here; this is the reproducible blocker.
 
 | Feature | Host build | QEMU | Renode | Hardware |
 | --- | --- | --- | --- | --- |
-| G0B1CC ELF/startup/vectors | yes (`g0-blink`, `g0-uart-smoke`, `g0-rtos-smoke`, `g0-sensors`, `g0-flash-smoke`, `g0-network`) | unsupported (no machine) | not run (renode absent) | pending (`HIL-01`) |
+| G0B1CC ELF/startup/vectors | yes (`g0/blink` template; HIL firmware `tests/hil/firmware/g0-board`) | unsupported (no machine) | not run (renode absent) | pending (`HIL-01`) |
 | HSI/PLL clock, GPIO | build yes | unsupported | not run | pending |
 | USART1 console/loopback | build yes, host contract test | unsupported | not run | pending |
 | FreeRTOS ARM_CM0 | build yes | unsupported | not run | pending |

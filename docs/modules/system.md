@@ -5,8 +5,8 @@ Since v0.1.8 the SDK ships a small, zero-cost application framework under
 lifecycle**, a **dependency-injection convention**, and a **composition root**
 pattern — the wiring that in a bare `main.cpp` you would otherwise hand-roll.
 
-The framework is **additive**: existing templates keep working untouched. Only
-the `imu-flash-oled-demo` template is written against it, as the worked example.
+The framework is **additive**: application code can adopt it without changing
+drivers. The snippets below show the composition and component patterns.
 
 Like the driver and sensor interfaces (v0.1.7), the contract is a **C++20
 concept**, not a virtual base class — there is no vtable, no heap, no runtime
@@ -215,8 +215,8 @@ Each `*Entry(void*)` is a static trampoline calling `component->run()`; cast the
 launch lives in `main` because `rtos::Task` starts in its constructor (no
 deferred start yet).
 
-See the `imu-flash-oled-demo` template for the full worked example
-(`ImuSampler` + `DisplayView` + `FlashLogger` on shared buses).
+A full application composes `ImuSampler` + `DisplayView` + `FlashLogger` on
+shared buses through one `bootstrap(...)` call as shown above.
 
 ---
 
@@ -335,14 +335,15 @@ a third `RingDepth` template argument if you need every event — see below.
 Handlers must be short — they run on the shared executor task. For heavy work,
 post a separate `WorkItem` back to the executor from inside the handler.
 
-See the `signal-bus-demo` template for a two-component example: a `Producer`
-with its own task publishes, and a reactive `Consumer` with **no task of its
-own** handles events on the executor, subscribing in `onBind()`.
+In a two-component example a `Producer` with its own task publishes, and a
+reactive `Consumer` with **no task of its own** handles events on the executor,
+subscribing in `onBind()`.
 
 # Concurrency layer additions (v0.1.10)
 
-Three refinements on top of v0.1.9, same zero-vtable / zero-heap style. The
-`button-events-demo` template exercises all of them together.
+Three refinements on top of v0.1.9, same zero-vtable / zero-heap style. A
+button path (EXTI -> deferred debounce `Timer` -> ring `Channel` -> LED) exercises
+them together.
 
 ## `Timer` — deferred and periodic callbacks
 

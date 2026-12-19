@@ -26,8 +26,8 @@ stmtool project create <имя> --chip <чип> [--template <tpl>] [--with-claud
 | Флаг | По умолчанию | Описание |
 |------|--------------|----------|
 | `--chip` | обязательно | Чип STM32 в формате `STM32F4xxYZ` (например `STM32F407VG`) |
-| `--template` | `blink` | Имя шаблона. См. `stmtool project templates`. |
-| `--with-claude` | выкл. | Сгенерировать `CLAUDE.md` из `CLAUDE.md.template` шаблона |
+| `--template` | `blink` | Имя шаблона; ищется в семействе указанного `--chip`. См. `stmtool project templates`. |
+| `--with-claude` | выкл. | Флаг совместимости; `AGENTS.md` и импорт в `CLAUDE.md` создаются всегда |
 
 Структура созданного проекта (зависит от шаблона):
 
@@ -37,9 +37,26 @@ stmtool project create <имя> --chip <чип> [--template <tpl>] [--with-claud
   CMakeLists.txt
   stmproject.toml
   .config            # копия defconfig шаблона
-  CLAUDE.md          # только при --with-claude
+  AGENTS.md          # из AGENTS.md.template (устаревший CLAUDE.md.template тоже читается)
+  CLAUDE.md          # ровно "@AGENTS.md" + перевод строки
   .gitignore
 ```
+
+Поиск шаблона учитывает семейство: `--template blink` выбирает
+`templates/f4/blink` для STM32F4 и `templates/g0/blink` для STM32G0. Имена
+уникальны внутри семейства; если имя есть только у другого семейства,
+возвращается ошибка со списком доступных шаблонов запрошенного семейства.
+FreeRTOS-примеры используют суффикс `<имя>-rtos` (`blink-rtos`). Старые SDK
+с каталогами `templates/bare-metal` и `templates/freertos` продолжают
+работать со своими прежними именами шаблонов.
+
+`AGENTS.md` рендерится с подстановками `@PROJECT_NAME@`, `@STM32_CHIP@` и
+`@SDK_VERSION@` из `AGENTS.md.template`, а при его отсутствии — из
+устаревшего `CLAUDE.md.template`. Если у шаблона нет ни одного файла,
+создаётся короткий `AGENTS.md` с фактическими командами сборки и тестов.
+`CLAUDE.md` всегда содержит только одну строку `@AGENTS.md`, которую Claude
+Code читает как относительный импорт. Уже созданные проекты автоматически не
+обновляются.
 
 Поле `[sdk] version` в `stmproject.toml` по умолчанию `develop`. Отредактируйте,
 чтобы зафиксировать конкретный тег.
@@ -50,7 +67,10 @@ stmtool project create <имя> --chip <чип> [--template <tpl>] [--with-claud
 stmtool project templates
 ```
 
-Показать все доступные шаблоны с категориями и описанием.
+Показать все доступные шаблоны с семейством, категорией и описанием.
+В текущем SDK каталог — `f4/blink`, `f4/blink-rtos`, `f4/unit-test-demo` и
+`g0/blink`; совместимость со старым каталогом `bare-metal/` и `freertos/`
+сохранена в резолвере и автодополнении.
 
 ### `stmtool build`
 

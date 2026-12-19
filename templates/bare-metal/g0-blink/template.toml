@@ -1,5 +1,0 @@
-[template]
-name = "g0-blink"
-description = "STM32G0B1CC LED and USER button example on HSI"
-category = "bare-metal"
-families = ["stm32g0"]

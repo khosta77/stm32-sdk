@@ -18,7 +18,7 @@ if(NOT EXISTS ${STM32_DOTCONFIG})
         "file (the old -DSTM32_USE_*/set() path was removed). Create one:\n"
         "  - run `stmtool config` (interactive menuconfig), or\n"
         "  - copy a template defconfig: "
-        "`cp <sdk>/templates/<category>/<template>/defconfig .config`\n"
+        "`cp <sdk>/templates/<family>/<template>/defconfig .config`\n"
         "Migration guide: docs/migration.md#new-in-v022")
 endif()
 

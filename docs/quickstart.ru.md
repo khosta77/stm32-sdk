@@ -50,28 +50,34 @@ my-blink/
   CMakeLists.txt      # конфигурация сборки (только исходники + библиотеки)
   stmproject.toml     # выбор чипа и привязка к версии SDK
   .config             # конфигурация прошивки (Kconfig), из defconfig шаблона
+  AGENTS.md           # инструкции для кодирующих агентов, из AGENTS.md.template
+  CLAUDE.md           # содержит единственную строку @AGENTS.md
   .gitignore
 ```
 
-По умолчанию используется `--template blink` (bare-metal). Список всех шаблонов:
+По умолчанию используется `--template blink`: для чипов STM32F4 он
+разрешается в `f4/blink`, для STM32G0 — в `g0/blink`. Каталог содержит
+`f4/blink`, `f4/blink-rtos`, `f4/unit-test-demo` и `g0/blink`; у примеров с
+FreeRTOS суффикс `<имя>-rtos`. Список всех шаблонов с семействами:
 
 ```bash
 stmtool project templates
 ```
 
-Чтобы начать с FreeRTOS-примера (например, MPU6050 + UART DMA):
+Чтобы начать с FreeRTOS-примера с двумя задачами, управляющими светодиодами
+Discovery:
 
 ```bash
-stmtool project create imu --chip STM32F407VG --template mpu6050-uart
+stmtool project create rtos-demo --chip STM32F407VG --template blink-rtos
 ```
 
-Чтобы также сгенерировать `CLAUDE.md` под этот конкретный шаблон (распиновка,
-ожидаемый serial-выход, шаги верификации):
-
-```bash
-stmtool project create imu --chip STM32F407VG \
-  --template mpu6050-uart --with-claude
-```
+Инструкции шаблона создаются всегда: `AGENTS.md` содержит текст (из
+`AGENTS.md.template`, либо из устаревшего `CLAUDE.md.template` в старых SDK;
+если нет ни одного — короткий файл с командами сборки и тестов), а
+`CLAUDE.md` импортирует его строкой `@AGENTS.md`. Старый флаг `--with-claude`
+принимается для совместимости и даёт тот же результат, что и вызов по
+умолчанию. Уже созданные проекты не переписываются — добавьте файлы вручную,
+если нужна такая же структура.
 
 ## Конфигурация (опционально)
 
@@ -106,11 +112,11 @@ stmtool test
 ## Прошивка
 
 ```bash
-stmtool flash
+stmtool flash --probe <stlink-serial>
 ```
 
-По умолчанию используется `st-flash`. Если у вас другой программатор —
-переопределите через `--tool`.
+По умолчанию используется `st-flash`; `--probe` — явный серийный номер ST-Link.
+Если у вас другой программатор — переопределите через `--tool`.
 
 ## Обновление SDK позже
 

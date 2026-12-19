@@ -1,37 +1,30 @@
 ---
-description: Build every template under STM32F407VG (mirrors build.yml)
+description: Build every template under its target chip (mirrors build.yml)
 ---
 
-Iterate through every template in `templates/` and try to build it
-locally against `STM32F407VG`. Mirrors the GitHub Actions matrix from
+Iterate through every template in `templates/` and try to build it against the
+chip for its family. Mirrors the GitHub Actions matrix from
 `.github/workflows/build.yml`.
 
-For each template name (the `[template].name` field in the
-template.toml, not the directory path):
+Matrix:
 
-- `blink`
-- `i2c-scan`
-- `freertos-blink`
-- `mpu6050-uart`
-- `oled-display-test`
-- `w25q32-flash-test`
-- `imu-flash-oled-demo`
-- `signal-bus-demo`
-- `button-events-demo`
-- `unit-test-demo`
+- `STM32F407VG`: `blink`, `blink-rtos`, `unit-test-demo`
+- `STM32G0B1CC`: `blink`
 
-Run:
+For each template name (the `[template].name` field in template.toml, not the
+directory path), create and build a temporary project:
 
 ```bash
-TEMPLATE="<name>"
 REPO_ROOT="$(pwd)"
+CHIP=STM32F407VG
+TEMPLATE=blink
 rm -rf /tmp/ci-$TEMPLATE
-( cd /tmp && STMSDK_PATH="$REPO_ROOT" stmtool project create "ci-$TEMPLATE" --chip STM32F407VG --template "$TEMPLATE" )
+( cd /tmp && STMSDK_PATH="$REPO_ROOT" stmtool project create "ci-$TEMPLATE" --chip "$CHIP" --template "$TEMPLATE" )
 ( cd "/tmp/ci-$TEMPLATE" && STMSDK_PATH="$REPO_ROOT" stmtool build )
 ```
 
 Continue past failures so you can report the full pass/fail matrix.
-At the end, print a table of `<template>: OK / FAIL`.
+At the end, print a table of `<template> (<chip>): OK / FAIL`.
 
 If any template fails, surface the exact compiler error -- do NOT
 disable warning flags or add `-Wno-*` to make the failure disappear

@@ -102,7 +102,7 @@ int main() {
 }
 ```
 
-The `bare-metal/unit-test-demo` template is the worked device example; its
+The `f4/unit-test-demo` template is the worked device example; its
 tests exercise `driver::Result<T>`, which is pure logic, so they are meaningful
 on either target.
 

@@ -392,7 +392,7 @@ The GPIO pin itself is configured separately with `GpioPin` (input mode). To
 defer work out of the ISR, have the callback call
 `executor.postFromISR(workItem)` — the ISR priority (6 here) must be numerically
 ≥ `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY` (5 on F4) for that to be legal.
-See the `button-events-demo` template.
+The EXTI-to-task event path is exercised by the F407 HIL button firmware under `tests/hil/firmware/`.
 
 ## CRC-32 — `driver.crc` / `driver.soft_crc` / `driver.stm32f4.crc` (v0.2.3)
 
@@ -455,7 +455,7 @@ const uint32_t reference = soft.compute({data, len});
 - `SoftCrc` is CMSIS-free, `constexpr` and bitwise (8 steps per byte, zero
   `.rodata`), so it also runs on the host, inside `consteval`, and on chips
   without a CRC block. It is covered by `tests/host/test_crc.cpp`; the hardware
-  path is checked against it on the board by the `unit-test-demo` template.
+  path is checked against it on the board by the `f4/unit-test-demo` template.
 
 ## CircularBuffer — `driver.circular_buffer`
 

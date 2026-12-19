@@ -1,0 +1,65 @@
+# @PROJECT_NAME@
+
+STM32 @STM32_CHIP@ project on stm32-sdk @SDK_VERSION@ — bare-metal G0B1CC
+LED and USER-button example running from HSI16.
+
+## SDK rules (must follow)
+
+- CMSIS only, HAL/LL forbidden.
+- C++20 (gnu++20), C11 (gnu11).
+- MMIO access through `driver::reg::set/clear/write/read/get/modify` only.
+  Raw `|=`, `&=` on `volatile uint32_t` registers are forbidden.
+- No raw pointers to peripherals — references (`GPIO_TypeDef&`).
+- Configs without defaults — every field must be explicit.
+- `GpioConfig` is an aggregate; wrap in `gpio<{...}>()` for compile-time validation.
+- Trailing comma after the last designated initializer to keep clang-format multi-line.
+
+## Build / flash
+
+```bash
+stmtool build
+stmtool flash --probe <stlink-serial>
+stmtool sdk update          # if [sdk] version = "develop"
+```
+
+Firmware configuration lives in `.config` (Kconfig, committed to git); edit it
+with `stmtool config`. See
+<https://khosta77.github.io/stm32-sdk/configuration/>.
+
+## SDK reference
+
+- Documentation: <https://khosta77.github.io/stm32-sdk/>
+- Upgrade notes: <https://khosta77.github.io/stm32-sdk/migration/>
+
+## This template
+
+Demonstrates the minimum bootable G0 image: linker scripts, Cortex-M0+ startup,
+HSI16 clock setup through `driver::stm32g0::configureHsi16()`, direct GPIO
+driving and a polled USER button. **No FreeRTOS or optional components** —
+CMSIS plus the GPIO driver.
+
+### Pinout (STM32G0B1CC dev board)
+
+| Function | Pin |
+|----------|-----|
+| LED0 | PA5 |
+| LED1 | PC7 |
+| USER button | PC13 (pull-up) |
+
+### What `main.cpp` does
+
+1. Configures HSI16 in `__initialize_hardware()`.
+2. Drives LED0 high / LED1 low until the USER button is pressed.
+3. Toggles to LED0 low / LED1 high and repeats.
+
+### How to verify
+
+After flashing, the two LEDs alternate on each button press. If nothing
+changes, check power, the SWD connection and that the firmware flashed
+successfully (`stmtool flash --probe <stlink-serial>`).
+
+### When to extend
+
+For a FreeRTOS project or driver-based application create a fresh project from
+`--template blink-rtos` (F4) or add driver modules and a project `.config`
+entry to this project.

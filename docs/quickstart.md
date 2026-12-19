@@ -51,29 +51,34 @@ my-blink/
   CMakeLists.txt      # CMake configuration (sources + libraries only)
   stmproject.toml     # Chip and SDK version pin
   .config             # Firmware configuration (Kconfig), from the template's defconfig
+  AGENTS.md           # Instructions for coding agents, from AGENTS.md.template
+  CLAUDE.md           # Contains the single line @AGENTS.md
   .gitignore
 ```
 
-Pick a different template — by default `--template blink` (bare-metal) is used.
-To list all templates:
+By default `--template blink` is used: it resolves to `f4/blink` for STM32F4
+chips and `g0/blink` for STM32G0. The catalog contains `f4/blink`,
+`f4/blink-rtos`, `f4/unit-test-demo` and `g0/blink`; FreeRTOS examples use
+the `<name>-rtos` suffix. To list all templates with their families:
 
 ```bash
 stmtool project templates
 ```
 
-To start from a FreeRTOS sample (e.g. MPU6050 + UART DMA):
+To start from a FreeRTOS sample with two tasks controlling the Discovery
+LEDs:
 
 ```bash
-stmtool project create imu --chip STM32F407VG --template mpu6050-uart
+stmtool project create rtos-demo --chip STM32F407VG --template blink-rtos
 ```
 
-To also generate a `CLAUDE.md` tailored to the template (with pinout, expected
-serial output, verification steps for that specific scenario):
-
-```bash
-stmtool project create imu --chip STM32F407VG \
-  --template mpu6050-uart --with-claude
-```
+Template instructions are always generated: `AGENTS.md` holds the content
+(from `AGENTS.md.template`, or from a legacy `CLAUDE.md.template` on older
+SDKs; if neither exists a short instruction file with build/test commands is
+written) and `CLAUDE.md` imports it with `@AGENTS.md`. The old
+`--with-claude` flag is accepted for compatibility and produces the same
+result as the default call. Existing projects are not rewritten — update them
+manually if you want the same layout.
 
 ## Configure (optional)
 
@@ -108,11 +113,11 @@ stmtool test
 ## Flash
 
 ```bash
-stmtool flash
+stmtool flash --probe <stlink-serial>
 ```
 
-The default is `st-flash`. Override with `--tool` if you use a different
-programmer.
+The default is `st-flash`; `--probe` is the explicit ST-Link serial. Override
+with `--tool` if you use a different programmer.
 
 ## Update the SDK later
 

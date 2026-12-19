@@ -30,7 +30,7 @@ Create and flash your first project:
 stmtool project create my-blink --chip STM32F407VG
 cd my-blink
 stmtool build
-stmtool flash
+stmtool flash --probe <stlink-serial>
 ```
 
 Builds run inside the SDK Docker image; artifacts land in `out/`.
@@ -66,7 +66,7 @@ GCC >= 14 (`stmtool doctor` verifies this).
 |---------|-------------|
 | `stmtool project create <name> --chip <chip>` | Create new project from a template |
 | `stmtool project create <name> --chip <chip> --template <tpl>` | Pick a specific template |
-| `stmtool project create <name> ... --with-claude` | Also generate a `CLAUDE.md` tailored to the template |
+| `stmtool project create <name> ... --with-claude` | Compatibility flag; `AGENTS.md` and the `CLAUDE.md` import are always generated |
 | `stmtool project templates` | List available templates |
 | `stmtool config` | Open the Kconfig menuconfig TUI (edits `.config`) |
 | `stmtool build` | Build project in Docker (artifacts in `out/`) |
@@ -105,18 +105,16 @@ GCC >= 14 (`stmtool doctor` verifies this).
 
 ## Templates
 
-| Template | What it demonstrates |
-|----------|---------------------|
-| `bare-metal/blink` | LED on PD12 via SysTick; minimal startup + linker scripts |
-| `bare-metal/i2c-scan` | I2C bus scanner with USART2 output (no FreeRTOS) |
-| `bare-metal/unit-test-demo` | On-device `ASSERT_`/`EXPECT_` unit tests with a UART-reporting runner |
-| `freertos/blink` | FreeRTOS task controlling LED |
-| `freertos/mpu6050-uart` | MPU6050 sampling at 10 Hz, USART2 TX via DMA |
-| `freertos/oled-display-test` | SSD1306 with uptime counter and static text |
-| `freertos/w25q32-flash-test` | W25Q32 round-trip: erase, page-program, read, verify |
-| `freertos/imu-flash-oled-demo` | MPU + OLED + W25Q32 on one board, built on the `system` component framework |
-| `freertos/signal-bus-demo` | Two components decoupled through a type-safe signal bus on one `SingleThreadExecutor` |
-| `freertos/button-events-demo` | EXTI button → deferred debounce `Timer` → ring signal `Channel` → LED, with a component owning its task |
+| Template | Family | What it demonstrates |
+|----------|--------|---------------------|
+| `f4/blink` | STM32F4 | LED on PD12 via SysTick; minimal startup + linker scripts |
+| `f4/blink-rtos` | STM32F4 | FreeRTOS tasks controlling the Discovery LEDs |
+| `f4/unit-test-demo` | STM32F4 | On-device `ASSERT_`/`EXPECT_` unit tests with a UART-reporting runner |
+| `g0/blink` | STM32G0 | STM32G0B1CC LED and USER-button example on HSI16 |
+
+Template IDs are unique within a family: `--template blink` resolves to
+`templates/f4/blink` for STM32F4 chips and `templates/g0/blink` for STM32G0.
+FreeRTOS examples use the `<name>-rtos` suffix (`blink-rtos`).
 
 ## Supported chips
 
@@ -183,7 +181,8 @@ my-project/
   src/main.cpp        Application code
   CMakeLists.txt      Build configuration
   stmproject.toml     Project config (chip, SDK pin, flash tool, etc.)
-  CLAUDE.md           Optional, when --with-claude is passed
+  AGENTS.md           Template instructions (from AGENTS.md.template)
+  CLAUDE.md           One-line @AGENTS.md import
   .gitignore
 ```
 

@@ -9,14 +9,15 @@
   телеметрии и разбор G-code) используют G0-приложения `controller` и
   F4-приложение `display`.
 - G0 TMP100 (верхний 0x4E на I2C1 PB8/PB9 AF6, нижний 0x4A — конфигом) и
-  W25Q32 на общей SPI2: `templates/bare-metal/g0-sensors/` (собран для
-  STM32G0B1CC с `CONFIG_STM32_USE_SENSOR_TMP100=y`, `MPU6050/SSD1306=n`).
+  W25Q32 на общей SPI2. Прежний публичный G0-шаблон сенсоров удалён из
+  каталога в v0.3; используйте примеры драйверов и host-тесты как справочник.
 - F4 использует тот же модуль `sensor.tmp100` поверх `driver.stm32f4.i2c` и
-  `driver.uart`; хост-тест драйвера — `tests/host/test_tmp100.cpp`.
+  `driver.uart`. Хост-тесты покрывают драйверы (`tests/host/test_tmp100.cpp`,
+  `tests/host/test_w25q32.cpp`, `tests/host/test_spi_transaction.cpp`).
 
 ```bash
-stmtool project create g0-temp --chip STM32G0B1CC --template g0-sensors
-cd g0-temp && stmtool build
+stmtool project create g0-project --chip STM32G0B1CC --template blink
+cd g0-project && stmtool build
 ```
 
 Ожидаемый UART-лог (снять на железе): `TELEMETRY mv=3300`. Черновик

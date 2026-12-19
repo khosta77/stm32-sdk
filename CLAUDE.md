@@ -83,7 +83,7 @@ the Russian translation (`*.ru.md`).
 - New `stmtool` command or flag → `docs/stmtool.md` + `.ru.md`, and update
   the table in `README.md`.
 - New / changed rule in this file → mirror it into the per-template
-  `CLAUDE.md.template` files where it applies to user-side code.
+  `AGENTS.md.template` files where it applies to user-side code.
 - Anything that requires action from downstream projects on upgrade → add
   a section to `docs/migration.md` + `.ru.md`.
 
@@ -113,11 +113,13 @@ to update docs means future contributors see stale information.
   be a template argument (as `const char *` cannot), restructure so it can —
   see `storage::PartitionName`.
 
-- **Runtime gate.** CI boots `signal-bus-demo` under QEMU and asserts on its
-  serial output (`sdk/scripts/qemu/run_smoke.py`). A change to the Cortex-M
-  runtime, the linker scripts or the `system.*` concurrency layer must keep
-  that job green — it is the only automated coverage those modules have, since
-  they pull CMSIS/FreeRTOS and are absent from `tests/host`.
+- **Runtime gate.** CI boots the dedicated `tests/qemu/rtos-smoke` firmware
+  under QEMU and asserts on its serial output (`sdk/scripts/qemu/run_smoke.py`),
+  including a negative scenario where the FreeRTOS task is not started. A
+  change to the Cortex-M runtime, the linker scripts or the `system.*`
+  concurrency layer must keep that job green — it is the only automated coverage
+  those modules have, since they pull CMSIS/FreeRTOS and are absent from
+  `tests/host`.
 
 - C/C++ style is Google, **2-space indent, 80-column limit**,
   `Cpp11BracedListStyle: true` (braced-init lists format as `{nullptr}`),
@@ -169,22 +171,33 @@ Tagging the repo is what publishes an SDK release. `stmtool` versions itself
 independently in its own repo (`v0.N`, CI-autotagged) and is not tied to the
 SDK tag stream anymore.
 
-## Project templates and CLAUDE.md
+## Project templates and AGENTS.md
 
-`stmtool project create <name> --chip <chip> --template <tpl> --with-claude`
-copies `templates/<category>/<tpl>/CLAUDE.md.template` into the generated
-project as `CLAUDE.md`, with `@PROJECT_NAME@` / `@STM32_CHIP@` /
-`@SDK_VERSION@` substituted.
+Templates live in family-scoped directories: `templates/f4/` (`blink`,
+`blink-rtos`, `unit-test-demo`) and `templates/g0/` (`blink`). Template IDs are
+unique inside a family and may repeat across families (`blink`). FreeRTOS
+samples use the `<name>-rtos` suffix; bare-metal names carry no suffix. The
+family is also declared in `template.toml` (`families = ["stm32f4"]` or
+`["stm32g0"]`). Legacy SDKs with `templates/bare-metal` and
+`templates/freertos` remain supported by `stmtool`, including their old names.
 
-Each template has its own `CLAUDE.md.template` — they share a common
-header (SDK rules, build/flash commands, docs links) but the per-template
-section covers the specifics: which peripherals are used, pinout,
-expected serial output, how to verify on hardware.
+`stmtool project create <name> --chip <chip> --template <tpl>` resolves the
+template family from `--chip` and always generates `AGENTS.md` and `CLAUDE.md`.
+The content of `AGENTS.md` is rendered from `AGENTS.md.template` (with
+`@PROJECT_NAME@` / `@STM32_CHIP@` / `@SDK_VERSION@` substituted); a legacy
+`CLAUDE.md.template` is used as the source when `AGENTS.md.template` is absent.
+If neither exists, stmtool writes a short `AGENTS.md` with build and test
+commands. `CLAUDE.md` contains exactly one line, `@AGENTS.md`, importing the
+file in Claude Code. `--with-claude` is kept for compatibility and produces the
+same result as the default call.
 
-If you add a new template, add a `CLAUDE.md.template` alongside its
-`template.toml`. The `--with-claude` path emits a warning when the file
-is missing rather than failing — but every shipped template should have
-one.
+Each template has its own `AGENTS.md.template` — they share a common header
+(SDK rules, build/flash commands, docs links) but the per-template section
+covers the specifics: which peripherals are used, pinout, expected serial
+output, how to verify on hardware.
+
+If you add a new template, add `AGENTS.md.template` alongside its
+`template.toml` and declare its family in metadata.
 
 ## C++20 modules
 
@@ -340,11 +353,8 @@ Solution: don't include STL headers in `main.cpp`; use brace-init
   `test_partition`). Run via `stmtool test`;
   a `host-tests` CI job runs the same. `system.work_queue`/`system.signal_bus`
   still pull CMSIS/FreeRTOS and are not host-portable yet.
-- `templates/` — 10 project templates (`bare-metal/blink`, `bare-metal/i2c-scan`,
-  `bare-metal/unit-test-demo`, `freertos/blink`, `freertos/mpu6050-uart`,
-  `freertos/oled-display-test`, `freertos/w25q32-flash-test`,
-  `freertos/imu-flash-oled-demo`, `freertos/signal-bus-demo`,
-  `freertos/button-events-demo`).
+- `templates/` — 4 project templates grouped by MCU family: `f4/blink`,
+  `f4/blink-rtos`, `f4/unit-test-demo`, `g0/blink`.
 - `stmtool` — the Python CLI (Typer + Rich) is a **separate repository**
   (`khosta77/stmtool`) since v0.2.1; not vendored here.
 - `tools/docs/` — MkDocs build dependencies.
@@ -557,8 +567,8 @@ style. Callables are `void(*)(void*)` thunks (never `std::function`). Full guide
   the executor; `dispatch()` fans out with an **index loop** (never range-for /
   span across the module boundary — the GCC-15 gotcha). Diverges from the
   reference on purpose: no string publisher names, no `reinterpret_cast`.
-- Demo: `freertos/signal-bus-demo` (a `Producer` with a task publishes; a
-  reactive `Consumer` with no task subscribes in `onBind()`).
+- Pattern: a `Producer` with a task publishes; a reactive `Consumer` with no
+  task subscribes in `onBind()`.
 
 ### Concurrency layer completion (v0.1.10)
 
@@ -584,9 +594,10 @@ Finishes the layer (issues #52–#55). Same zero-vtable/zero-heap style.
   component owns `rtos::Task _task;` and starts it in `onStart()` (still
   pre-scheduler). Task ownership moves out of `main`.
 - ISR that calls `postFromISR` must have priority numerically ≥
-  `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY` (5 on F4) — the EXTI demo uses 6.
-- Demo: `freertos/button-events-demo` (EXTI button → `postFromISR` → debounce
-  `Timer` → ring `Channel` → LED, plus a `Heartbeat` component owning its task).
+  `configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY` (5 on F4) — EXTI handlers use 6.
+- Pattern: EXTI button → `postFromISR` → debounce `Timer` → ring `Channel` → LED,
+  plus a `Heartbeat` component owning its task (covered by the F407 HIL button
+  firmware under `tests/hil/firmware/`).
 
 ## CMake
 

@@ -8,7 +8,7 @@ STM32G0 нет. `renode` в этом окружении не установле�
 
 | Функция | Сборка host | QEMU | Renode | Железо |
 | --- | --- | --- | --- | --- |
-| G0B1CC ELF/startup/vectors | да (`g0-blink`, `g0-uart-smoke`, `g0-rtos-smoke`, `g0-sensors`, `g0-flash-smoke`, `g0-network`) | нет машины | не запускался (нет renode) | ожидает `HIL-01` |
+| G0B1CC ELF/startup/vectors | да (шаблон `g0/blink`; HIL-прошивка `tests/hil/firmware/g0-board`) | нет машины | не запускался (нет renode) | ожидает `HIL-01` |
 | HSI/PLL, GPIO | сборка да | нет | не запускался | ожидает |
 | USART1 консоль/loopback | сборка да, хост-тест контракта | нет | не запускался | ожидает |
 | FreeRTOS ARM_CM0 | сборка да | нет | не запускался | ожидает |
