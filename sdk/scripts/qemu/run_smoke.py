@@ -19,6 +19,7 @@ Exit codes: 0 pass, 1 expectation failure, 2 profile/infrastructure error,
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -150,6 +151,9 @@ def main() -> int:
     inputs = list(profile.get("input", []))
 
     def finish(status: str, code: int, failures: list[str], output: str) -> int:
+        elf_sha256 = (
+            hashlib.sha256(args.elf.read_bytes()).hexdigest() if args.elf.is_file() else None
+        )
         payload = {
             "status": status,
             "model": model,
@@ -157,6 +161,7 @@ def main() -> int:
             "serial_index": serial_index,
             "timeout_s": timeout,
             "elf": str(args.elf),
+            "elf_sha256": elf_sha256,
             "platform": "qemu",
             "failures": failures,
         }
